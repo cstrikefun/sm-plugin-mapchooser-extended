@@ -143,6 +143,7 @@ enum struct MultimodVoteGroup
 }
 
 ConVar g_Cvar_ModeVote;
+ConVar g_Cvar_ModeCatalog;
 ArrayList g_MapTypes;
 ArrayList g_VoteGroups;
 StringMap g_ModeRotation;

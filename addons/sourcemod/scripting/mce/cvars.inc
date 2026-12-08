@@ -163,7 +163,9 @@ stock void CvarsInit()
 
 	g_Cvar_ForceLowerCase = CreateConVar("mce_force_lowercase", "1", "Force lowercase map names", _, true, 0.0, true, 1.0);
 
-	g_Cvar_ModeVote = CreateConVar("mce_mode_vote", "1", "Choose a mode before voting for a map when the rotation uses the Multimod catalog.", _, true, 0.0, true, 1.0);
+	g_Cvar_ModeVote = CreateConVar("mce_mode_vote", "1", "Choose a mode before voting for a map when the rotation matches the selected mode catalog.", _, true, 0.0, true, 1.0);
+	// Keep a generated default from overriding a server-specific path in server.cfg.
+	g_Cvar_ModeCatalog = CreateConVar("mce_mode_catalog", MODE_VOTE_CONFIG, "Mode catalog path relative to the SourceMod folder. Read at map start after configs. Empty disables the catalog.", FCVAR_DONTRECORD);
 	g_Cvar_EndOfMapVote = CreateConVar("mce_endvote", "1", "Specifies if MapChooser should run an end of map vote", _, true, 0.0, true, 1.0);
 	g_Cvar_EndOfMapInfo = CreateConVar("mce_endmap_info", "1", "Specifies if MapChooser should print a message with nextmap when the map end.", _, true, 0.0, true, 1.0);
 	g_cvHUDChannel = CreateConVar("mce_hud_channel", "1", "Channel for the HUD messages", _, true, 0.0, true, 5.0);

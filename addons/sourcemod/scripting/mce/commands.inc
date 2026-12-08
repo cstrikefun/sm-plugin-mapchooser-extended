@@ -124,6 +124,20 @@ public Action Command_ShowConfig(int client, int args)
 	PrintToConsole(client, "%-15s %s", "Display Name: ", hasDisplayName ? displayName : "None");
 	PrintToConsole(client, "%-15s %s", "Description: ", descr ? desc : "None");
 	PrintToConsole(client, "%-15s %s", "Menu Display: ", formattedName);
+	if (ModeVotingEnabled())
+	{
+		MultimodMapType type;
+		if (GetRotationMapType(map, type))
+		{
+			char groupName[MODE_NAME_LENGTH];
+			GetModeName(type.voteGroup, groupName, sizeof(groupName));
+			PrintToConsole(client, "%-15s %s", "Vote group:", groupName);
+			PrintToConsole(client, "%-15s %s", "Map type:", type.name);
+			PrintToConsole(client, "%-15s %5d", "Type minimum:", type.minPlayers);
+		}
+		else
+			PrintToConsole(client, "%-15s %s", "Vote group:", "Unassigned");
+	}
 	PrintToConsole(client, "-----------------------------------------");
 	InternalShowMapGroups(client, map);
 	return Plugin_Handled;

@@ -1,31 +1,104 @@
+void LoadModeCatalogEntries(KeyValues config, const char[] section, StringMap entries, int typeId)
+{
+	if (!config.JumpToKey(section))
+		return;
+
+	if (config.GotoFirstSubKey(false))
+	{
+		do
+		{
+			if (config.GetDataType(NULL_STRING) == KvData_None || config.GetNum(NULL_STRING) != 1)
+				continue;
+
+			char key[PLATFORM_MAX_PATH];
+			config.GetSectionName(key, sizeof(key));
+			if (!key[0])
+				continue;
+
+			StringToLowerCase(key);
+			if (entries.SetValue(key, typeId, false))
+				continue;
+
+			if (StrEqual(section, "maps"))
+			{
+				LogError("[MCE] Map %s belongs to more than one type; using its first entry.", key);
+			}
+			else
+			{
+				int firstTypeId;
+				entries.GetValue(key, firstTypeId);
+				MultimodMapType firstType, duplicateType;
+				g_MapTypes.GetArray(firstTypeId - 1, firstType, sizeof(firstType));
+				g_MapTypes.GetArray(typeId - 1, duplicateType, sizeof(duplicateType));
+				LogMessage("[MCE] Duplicate map prefix %s in type %s; using the first entry in %s.", key, duplicateType.name, firstType.name);
+			}
+		}
+		while (config.GotoNextKey(false));
+		config.GoBack();
+	}
+	config.GoBack();
+}
+
+int FindModeCatalogType(const char[] map, StringMap maps, StringMap prefixes, int fallbackTypeId)
+{
+	int typeId;
+	if (maps.GetValue(map, typeId))
+		return typeId;
+
+	if (prefixes.Size)
+	{
+		char prefix[PLATFORM_MAX_PATH];
+		strcopy(prefix, sizeof(prefix), map);
+		for (int length = strlen(prefix); length > 0; length--)
+		{
+			prefix[length] = '\0';
+			if (prefixes.GetValue(prefix, typeId))
+				return typeId;
+		}
+	}
+	return fallbackTypeId;
+}
+
 void LoadMultimodModes()
 {
 	delete g_MapTypes;
 	delete g_VoteGroups;
 	delete g_ModeRotation;
 
-	char path[PLATFORM_MAX_PATH];
-	BuildPath(Path_SM, path, sizeof(path), MODE_VOTE_CONFIG);
-	if (!FileExists(path))
+	char configuredPath[PLATFORM_MAX_PATH], path[PLATFORM_MAX_PATH];
+	g_Cvar_ModeCatalog.GetString(configuredPath, sizeof(configuredPath));
+	if (!configuredPath[0])
 		return;
+
+	BuildPath(Path_SM, path, sizeof(path), "%s", configuredPath);
+	if (!FileExists(path))
+	{
+		LogError("[MCE] Mode catalog file not found: %s", configuredPath);
+		return;
+	}
 
 	KeyValues config = new KeyValues("MultimodModes");
 	char root[32];
 	if (!config.ImportFromFile(path) || !config.GetSectionName(root, sizeof(root)) ||
 		strcmp(root, "MultimodModes") != 0 || !config.GotoFirstSubKey())
 	{
-		LogError("[MCE] Invalid mode catalog: %s", MODE_VOTE_CONFIG);
+		LogError("[MCE] Invalid mode catalog: %s", configuredPath);
 		delete config;
 		return;
 	}
 
-	StringMap catalog = new StringMap();
+	StringMap maps = new StringMap();
+	StringMap prefixes = new StringMap();
 	StringMap namedGroups = new StringMap();
 	g_MapTypes = new ArrayList(sizeof(MultimodMapType));
 	g_VoteGroups = new ArrayList(sizeof(MultimodVoteGroup));
+	int fallbackTypeId;
 
 	do
 	{
+		if (!config.GetNum("enabled", 1))
+			continue;
+
 		MultimodMapType type;
 		config.GetString("name", type.name, sizeof(type.name));
 		TrimString(type.name);
@@ -42,7 +115,13 @@ void LoadMultimodModes()
 			continue;
 		}
 
-		if (!type.name[0] || !config.JumpToKey("maps"))
+		if (!type.name[0])
+			continue;
+
+		bool fallback = config.GetNum("fallback") == 1;
+		if (config.JumpToKey("maps") || config.JumpToKey("prefixes"))
+			config.GoBack();
+		else if (!fallback)
 			continue;
 
 		if (!groupName[0] || !namedGroups.GetValue(groupName, type.voteGroup))
@@ -60,23 +139,21 @@ void LoadMultimodModes()
 		}
 
 		int typeId = g_MapTypes.PushArray(type, sizeof(type)) + 1;
-		if (config.GotoFirstSubKey(false))
+		LoadModeCatalogEntries(config, "maps", maps, typeId);
+		LoadModeCatalogEntries(config, "prefixes", prefixes, typeId);
+		if (fallback)
 		{
-			do
+			if (!fallbackTypeId)
 			{
-				char map[PLATFORM_MAX_PATH];
-				config.GetSectionName(map, sizeof(map));
-				if (config.GetDataType(NULL_STRING) == KvData_None || config.GetNum(NULL_STRING) != 1)
-					continue;
-
-				StringToLowerCase(map);
-				if (!catalog.SetValue(map, typeId, false))
-					LogError("[MCE] Map %s belongs to more than one type; using its first entry.", map);
+				fallbackTypeId = typeId;
 			}
-			while (config.GotoNextKey(false));
-			config.GoBack();
+			else
+			{
+				MultimodMapType firstType;
+				g_MapTypes.GetArray(fallbackTypeId - 1, firstType, sizeof(firstType));
+				LogMessage("[MCE] Duplicate fallback in type %s; using the first fallback in %s.", type.name, firstType.name);
+			}
 		}
-		config.GoBack();
 	}
 	while (config.GotoNextKey());
 	delete config;
@@ -90,8 +167,8 @@ void LoadMultimodModes()
 		g_MapList.GetString(i, map, sizeof(map));
 		strcopy(key, sizeof(key), map);
 		StringToLowerCase(key);
-		int typeId;
-		if (!catalog.GetValue(key, typeId))
+		int typeId = FindModeCatalogType(key, maps, prefixes, fallbackTypeId);
+		if (!typeId)
 			unclassified++;
 		else if (!IsMapValidEx(map))
 			missing++;
@@ -109,7 +186,8 @@ void LoadMultimodModes()
 			}
 		}
 	}
-	delete catalog;
+	delete maps;
+	delete prefixes;
 
 	if (g_Cvar_ModeVote.BoolValue && (g_ModeRotation.Size || missing))
 	{
