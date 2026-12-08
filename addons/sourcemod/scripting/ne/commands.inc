@@ -16,6 +16,7 @@ stock void CommandsInit()
 
 	RegConsoleCmd("sm_nom", Command_Nominate, "Nominate a map.");
 	RegConsoleCmd("sm_nominate", Command_Nominate, "Nominate a map.");
+	RegConsoleCmd("sm_modes", Command_Modes, "Browse game modes in the rotation.");
 
 	RegConsoleCmd("sm_noms", Command_NominateList, "Shows a list of currently nominated maps");
 	RegConsoleCmd("sm_nomlist", Command_NominateList, "Shows a list of currently nominated maps");
@@ -623,6 +624,9 @@ public Action Command_Nominate(int client, int args)
 		return Plugin_Handled;
 	}
 
+	if (!CheckNominationMode(client, mapname))
+		return Plugin_Handled;
+
 	NominateResult result = NominateMap(mapname, false, client);
 
 	char mapnameInChat[64];
@@ -644,6 +648,8 @@ public Action Command_Nominate(int client, int args)
 			CPrintToChat(client, "{green}[NE]{default} %t", "NE Map Already In Vote", mapnameInChat);
 		else if (result == Nominate_VoteFull)
 			CPrintToChat(client, "{green}[NE]{default} %t", "NE Max Nominations");
+		else if (result == Nominate_InvalidMap)
+			CPrintToChat(client, "{green}[NE]{default} %t", "NE Map Not In Pool", mapname);
 
 		return Plugin_Handled;
 	}

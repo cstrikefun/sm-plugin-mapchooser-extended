@@ -54,6 +54,7 @@
 #include "ne/bans.inc"
 #include "ne/commands.inc"
 #include "ne/natives.inc"
+#include "ne/modes.inc"
 #include "ne/menus.inc"
 
 public Plugin myinfo =
@@ -68,6 +69,7 @@ public Plugin myinfo =
 public void OnPluginStart()
 {
 	LoadTranslations("mapchooser_extended.phrases");
+	LoadTranslations("mapchooser_mode_vote.phrases");
 	LoadTranslations("common.phrases");
 
 	InitializeMapLists();
@@ -82,6 +84,9 @@ public void OnPluginStart()
 public APLRes AskPluginLoad2(Handle hThis, bool bLate, char[] err, int iErrLen)
 {
 	g_bLate = bLate;
+	MarkNativeAsOptional("MCE_ModeVoteActive");
+	MarkNativeAsOptional("MCE_GetMapMode");
+	MarkNativeAsOptional("MCE_GetModeMinPlayers");
 	RegPluginLibrary("nominations");
 
 	// Initializes all main natives and forwards.

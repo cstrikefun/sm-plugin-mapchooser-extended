@@ -71,6 +71,7 @@
 #include "mce/internal_functions.inc"
 #include "mce/natives.inc"
 #include "mce/menus.inc"
+#include "mce/mode_vote.inc"
 
 public Plugin myinfo =
 {
@@ -84,6 +85,7 @@ public Plugin myinfo =
 public void OnPluginStart()
 {
 	LoadTranslations("mapchooser_extended.phrases");
+	LoadTranslations("mapchooser_mode_vote.phrases");
 
 	EngineVersion version = GetEngineVersion();
 

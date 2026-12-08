@@ -16,6 +16,10 @@ NominateResult InternalNominateMap(char[] map, bool force, int owner)
 		return Nominate_InvalidMap;
 	}
 
+	int mode = ModeVotingEnabled() ? FindMapInModeIndex(g_ModeRotation, map) : -1;
+	if (mode == 0 || (!force && mode > 0 && GetClientCountEx(false) < GetModeMinPlayers(mode)))
+		return Nominate_InvalidMap;
+
 	/* Map already in the vote - With nomination votes (mce_nomination_votes), another player nominating it adds their vote */
 	if (g_NominateList.FindString(map) != -1 && (!g_bNominationVotes || FindNomination(map, owner) != -1))
 	{
@@ -29,16 +33,24 @@ NominateResult InternalNominateMap(char[] map, bool force, int owner)
 	{
 		char oldmap[PLATFORM_MAX_PATH];
 		g_NominateList.GetString(index, oldmap, PLATFORM_MAX_PATH);
+		if (!force && !g_bNominationVotes && mode > 0 && FindCatalogMapMode(oldmap) != mode &&
+			GetNominateCount(mode) >= GetVoteSize(0))
+		{
+			return Nominate_VoteFull;
+		}
+
 		Forward_OnNominationRemoved(oldmap, owner);
 
 		strcopy(g_sNominations[owner], sizeof(g_sNominations[]), map);
 		g_NominateList.SetString(index, map);
+		if (force && !g_bNominationVotes && mode > 0 && FindCatalogMapMode(oldmap) != mode)
+			TrimNominations(mode, index);
 		AlphabeticSortMapLists(g_NominateList, g_NominateOwners);
 		return Nominate_Replaced;
 	}
 
 	/* Too many nominated maps - With nomination votes, the maps nominated by the most players are picked when the vote starts */
-	if (!force && !g_bNominationVotes && GetNominateCount() >= GetVoteSize(0))
+	if (!force && !g_bNominationVotes && GetNominateCount(mode) >= GetVoteSize(0))
 	{
 		return Nominate_VoteFull;
 	}
@@ -46,23 +58,46 @@ NominateResult InternalNominateMap(char[] map, bool force, int owner)
 	g_NominateList.PushString(map);
 	g_NominateOwners.Push(owner);
 
-	while(!g_bNominationVotes && g_NominateList.Length > GetVoteSize(2))
-	{
-		char oldmap[PLATFORM_MAX_PATH];
-		g_NominateList.GetString(0, oldmap, PLATFORM_MAX_PATH);
-		int owner_ = g_NominateOwners.Get(0);
-
-		Forward_OnNominationRemoved(oldmap, owner_);
-
-		g_NominateList.Erase(0);
-		g_NominateOwners.Erase(0);
-		ClearStoredNomination(owner_);
-	}
+	if (!g_bNominationVotes)
+		TrimNominations(mode);
 
 	strcopy(g_sNominations[owner], sizeof(g_sNominations[]), map);
 	AlphabeticSortMapLists(g_NominateList, g_NominateOwners);
 
 	return Nominate_Added;
+}
+
+void TrimNominations(int mode, int keep = -1)
+{
+	// Forced nominations may fill the reserve. Evict only from the same mode.
+	while (GetNominateCount(mode, false) > GetVoteSize(2))
+	{
+		char oldmap[PLATFORM_MAX_PATH];
+		int remove = -1;
+		for (int i = 0; i < g_NominateList.Length; i++)
+		{
+			if (i == keep)
+				continue;
+
+			g_NominateList.GetString(i, oldmap, sizeof(oldmap));
+			if (mode < 0 || FindCatalogMapMode(oldmap) == mode)
+			{
+				remove = i;
+				break;
+			}
+		}
+
+		if (remove == -1)
+			break;
+
+		int owner = g_NominateOwners.Get(remove);
+		Forward_OnNominationRemoved(oldmap, owner);
+		g_NominateList.Erase(remove);
+		g_NominateOwners.Erase(remove);
+		ClearStoredNomination(owner);
+		if (keep > remove)
+			keep--;
+	}
 }
 
 void InternalGetNominationByOwner(int owner, char[] buffer)

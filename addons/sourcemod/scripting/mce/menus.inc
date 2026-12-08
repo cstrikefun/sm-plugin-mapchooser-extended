@@ -20,9 +20,6 @@ void InitiateVote(MapChange when, ArrayList inputlist=null, bool force=false)
 {
 	g_WaitingForVote = true;
 	g_WarningInProgress = false;
-	int MenuRandomShuffleStart = 0;
-	int MenuRandomShuffleStop = 0;
-
 	// Check if a vote is in progress first
 	if (IsVoteInProgress())
 	{
@@ -62,81 +59,133 @@ void InitiateVote(MapChange when, ArrayList inputlist=null, bool force=false)
 
 	CheckMapRestrictions(true, true);
 
-	// Picked once: with nomination votes (mce_nomination_votes), a tie for the last slots is drawn at random
-	ArrayList voteNominations = GetVoteNominations();
-	CreateNextVote(voteNominations);
+	g_ModeStartForwardSent = false;
+	if (inputlist == null && ModeVotingEnabled())
+		StartModeVote(when, force);
+	else
+		StartMapVote(when, inputlist, force);
+}
 
-	if (inputlist == null && !voteNominations.Length && !g_NextMapList.Length)
+Menu CreateVoteMenu(MenuHandler handler)
+{
+	MenuAction actions = MenuAction_End | MenuAction_Display | MenuAction_DisplayItem | MenuAction_VoteCancel;
+	Handle style = GetMenuStyleHandle(view_as<MenuStyle>(g_iMenuStyle));
+	return style != null ? CreateMenuEx(style, handler, actions) : new Menu(handler, actions);
+}
+
+int ConfigureVoteMenu(Menu menu)
+{
+	if (g_bNoVoteOption)
+		menu.OptionFlags = MENUFLAG_BUTTON_NOVOTE;
+
+	if (g_bBlockSlots && menu.Style == GetMenuStyleHandle(MenuStyle_Radio))
 	{
-		// Checked before creating the menu, there is nothing else to free or reset afterwards
-		delete voteNominations;
-		LogError("No maps available for vote.");
-		// Players who asked for it (RTV) or saw the warning would otherwise get no answer
-		CPrintToChatAll("{green}[MCE]{default} %t", "Vote No Maps Available");
-		g_WaitingForVote = false;
+		menu.AddItem(LINE_ONE, "Choose something...", ITEMDRAW_DISABLED);
+		menu.AddItem(LINE_TWO, "...will ya?", ITEMDRAW_DISABLED);
 
-		if (g_bLockNominationsAtWarning)
+		if (!g_bNoVoteOption)
+			menu.AddItem(LINE_SPACER, "", ITEMDRAW_SPACER);
+	}
+
+	return menu.ItemCount;
+}
+
+void RefuseMapVote()
+{
+	LogMessage("[MCE] No choices available or unable to display the vote.");
+	CPrintToChatAll("{green}[MCE]{default} %t", "Vote No Maps Available");
+	g_WaitingForVote = false;
+	ResetUnfinishedVote(false);
+}
+
+void ResetUnfinishedVote(bool delayUnlock = true)
+{
+	g_HasVoteStarted = false;
+	g_PendingRevoteActive = false;
+	g_RunoffCount = 0;
+	if ((!g_MapVoteCompleted || !delayUnlock) && g_bLockNominationsAtWarning)
+	{
+		if (delayUnlock)
+			CreateTimer(g_fTimerUnlockNoms, UnlockNominations, _, TIMER_FLAG_NO_MAPCHANGE);
+		else
 			UnlockNominations(null);
-		return;
+	}
+}
+
+void NotifyNominationsRemoved()
+{
+	char map[PLATFORM_MAX_PATH];
+	for (int i = 0; i < g_NominateList.Length; i++)
+	{
+		g_NominateList.GetString(i, map, sizeof(map));
+		Forward_OnNominationRemoved(map, g_NominateOwners.Get(i));
+	}
+}
+
+void StartMapVote(MapChange when, ArrayList inputlist, bool force, int mode = 0)
+{
+	bool internalVote = inputlist == null;
+	if (internalVote || !g_PendingRevoteActive)
+		g_MapBallotMode = mode;
+	ArrayList voteNominations;
+	if (internalVote)
+	{
+		ArrayList pool = BuildVoteMapPool(mode);
+		StringMap nominatePool;
+		if (mode > 0)
+			nominatePool = IndexVoteMaps(pool);
+
+		// Filter before assigning nomination slots, including forced nominations.
+		voteNominations = GetVoteNominations(nominatePool);
+		StringMap votedNominations;
+		if (mode > 0)
+			votedNominations = IndexVoteMaps(voteNominations);
+
+		CreateNextVote(voteNominations, pool, votedNominations);
+		delete votedNominations;
+		delete nominatePool;
+		delete pool;
+
+		int maps = voteNominations.Length + g_NextMapList.Length;
+		if (!maps)
+		{
+			delete voteNominations;
+			RefuseMapVote();
+			return;
+		}
+
+		if (mode > 0 && maps == 1)
+		{
+			char winner[PLATFORM_MAX_PATH];
+			ArrayList onlyMap = voteNominations.Length ? voteNominations : g_NextMapList;
+			onlyMap.GetString(0, winner, sizeof(winner));
+			delete voteNominations;
+
+			NotifyNominationsRemoved();
+			if (!g_ModeStartForwardSent)
+				NotifyMapVoteStarted();
+			FinishMapVote(winner, 0, 0, true);
+			return;
+		}
 	}
 
 	g_ChangeTime = when;
 	g_VoteForced = force;
-
 	g_WaitingForVote = false;
-
 	g_HasVoteStarted = true;
+	g_VoteMenu = CreateVoteMenu(Handler_MapVoteMenu);
 
-	Handle menuStyle = GetMenuStyleHandle(view_as<MenuStyle>(g_iMenuStyle));
-	if (menuStyle != null)
-	{
-		g_VoteMenu = CreateMenuEx(menuStyle, Handler_MapVoteMenu, MenuAction_End | MenuAction_Display | MenuAction_DisplayItem | MenuAction_VoteCancel);
-	}
-	else
-	{
-		// You chose... poorly
-		g_VoteMenu = new Menu(Handler_MapVoteMenu, MenuAction_End | MenuAction_Display | MenuAction_DisplayItem | MenuAction_VoteCancel);
-	}
-
-	// Block Vote Slots
-	if (g_bBlockSlots)
-	{
-		Handle radioStyle = GetMenuStyleHandle(MenuStyle_Radio);
-
-		if (g_VoteMenu.Style == radioStyle)
-		{
-			g_VoteMenu.AddItem(LINE_ONE, "Choose something...", ITEMDRAW_DISABLED);
-			g_VoteMenu.AddItem(LINE_TWO, "...will ya?", ITEMDRAW_DISABLED);
-			MenuRandomShuffleStart += 2;
-
-			if (!g_bNoVoteOption) {
-				g_VoteMenu.AddItem(LINE_SPACER, "", ITEMDRAW_SPACER);
-				MenuRandomShuffleStart++;
-			}
-		}
-	}
-
-	if (g_bNoVoteOption)
-		g_VoteMenu.OptionFlags = MENUFLAG_BUTTON_NOVOTE;
+	int MenuRandomShuffleStart = ConfigureVoteMenu(g_VoteMenu);
+	int MenuRandomShuffleStop = 0;
+	int firstChoice = g_VoteMenu.ItemCount;
 
 	g_VoteMenu.SetTitle("Vote Nextmap");
 	g_VoteMenu.VoteResultCallback = Handler_MapVoteFinished;
 
-	/* Call OnMapVoteStarted() Forward */
-	//	Call_StartForward(g_MapVoteStartedForward);
-	//	Call_Finish();
-
-	/**
-	 * TODO: Make a proper decision on when to clear the nominations list.
-	 * Currently it clears when used, and stays if an external list is provided.
-	 * Is this the right thing to do? External lists will probably come from places
-	 * like sm_mapvote from the adminmenu in the future.
-	 */
-
 	static char map[PLATFORM_MAX_PATH];
 
 	/* No input given - Use our internal nominations and maplist */
-	if (inputlist == null)
+	if (internalVote)
 	{
 		g_PendingRevoteActive = false;
 		int allMapsSize = (PLATFORM_MAX_PATH * 3);
@@ -152,7 +201,7 @@ void InitiateVote(MapChange when, ArrayList inputlist=null, bool force=false)
 		int nominationsToAdd = voteNominations.Length;
 
 		char extendItem[32];
-		if (g_bExtendPositionTop && AddExtendToMenu(g_VoteMenu, when, extendItem, sizeof(extendItem)))
+		if (mode == 0 && g_bExtendPositionTop && AddExtendToMenu(g_VoteMenu, when, extendItem, sizeof(extendItem)))
 		{
 			Format(allMapsBuffer, allMapsSize, "%s\n- %s", allMapsBuffer, extendItem);
 			MenuRandomShuffleStart++;
@@ -169,13 +218,6 @@ void InitiateVote(MapChange when, ArrayList inputlist=null, bool force=false)
 			}
 
 			RemoveStringFromArray(g_NextMapList, map);
-		}
-
-		/* Notify Nominations that every nominated map is now free, in the vote or not */
-		for (int i = 0; i < g_NominateList.Length; i++)
-		{
-			g_NominateList.GetString(i, map, PLATFORM_MAX_PATH);
-			Forward_OnNominationRemoved(map, g_NominateOwners.Get(i));
 		}
 
 		/* There should currently be 'nominationsToAdd' unique maps in the vote */
@@ -230,7 +272,7 @@ void InitiateVote(MapChange when, ArrayList inputlist=null, bool force=false)
 			delete randomizeList;
 		}
 
-		if (!g_bExtendPositionTop && AddExtendToMenu(g_VoteMenu, when, extendItem, sizeof(extendItem)))
+		if (mode == 0 && !g_bExtendPositionTop && AddExtendToMenu(g_VoteMenu, when, extendItem, sizeof(extendItem)))
 		{
 			Format(allMapsBuffer, allMapsSize, "%s\n- %s", allMapsBuffer, extendItem);
 			MenuRandomShuffleStop++;
@@ -275,11 +317,16 @@ void InitiateVote(MapChange when, ArrayList inputlist=null, bool force=false)
 
 	delete voteNominations;
 
-	int voteDuration = g_iVoteDuration;
+	if (g_VoteMenu.ItemCount == firstChoice)
+	{
+		delete g_VoteMenu;
+		RefuseMapVote();
+		return;
+	}
 
-	//SetMenuExitButton(g_VoteMenu, false);
-
-	if (GetVoteSize(2) <= GetMaxPageItems(g_VoteMenu.Style))
+	int maxPageItems = GetMaxPageItems(g_VoteMenu.Style);
+	int pageItems = mode > 0 ? g_VoteMenu.ItemCount + (g_bNoVoteOption ? 1 : 0) : GetVoteSize(2);
+	if (pageItems <= maxPageItems)
 	{
 		//This is necessary to get items 9 and 0 as usable voting items
 		g_VoteMenu.Pagination = MENU_NO_PAGINATION;
@@ -288,16 +335,31 @@ void InitiateVote(MapChange when, ArrayList inputlist=null, bool force=false)
 	if (g_bShufflePerClient)
 		MenuShufflePerClient(g_VoteMenu, MenuRandomShuffleStart, g_VoteMenu.ItemCount - MenuRandomShuffleStop);
 
-	g_VoteMenu.DisplayVoteToAll(voteDuration);
+	if (!g_VoteMenu.DisplayVoteToAll(g_iVoteDuration))
+	{
+		delete g_VoteMenu;
+		RefuseMapVote();
+		return;
+	}
 
+	if (internalVote)
+		NotifyNominationsRemoved();
+
+	// The mode menu has already announced the start of this vote to listeners.
+	if (mode == 0 || !g_ModeStartForwardSent)
+		NotifyMapVoteStarted();
+
+	CPrintToChatAll("{green}[MCE]{default} %t", "Nextmap Voting Started");
+}
+
+void NotifyMapVoteStarted()
+{
 	/* Call OnMapVoteStarted() Forward */
 	Call_StartForward(g_MapVoteStartForward); // Deprecated
 	Call_Finish();
 
 	Call_StartForward(g_MapVoteStartedForward);
 	Call_Finish();
-
-	CPrintToChatAll("{green}[MCE]{default} %t", "Nextmap Voting Started");
 }
 
 // Sets the map picked by the vote as next map, or changes to it, following the change time of the vote
@@ -324,15 +386,9 @@ void ApplyVoteChangeTime(char[] map)
 	}
 }
 
-public void Handler_VoteFinishedGeneric(Menu menu,
-										int num_votes,
-										int num_clients,
-										const int[][] client_info,
-										int num_items,
-										const int[][] item_info)
+void FinishMapVote(char[] map, int num_votes, int winning_votes, bool onlyMap = false)
 {
-	static char map[PLATFORM_MAX_PATH];
-	GetMapItem(menu, item_info[0][VOTEINFO_ITEM_INDEX], map, PLATFORM_MAX_PATH);
+	int percent = num_votes > 0 ? RoundToFloor(float(winning_votes) / float(num_votes) * 100.0) : 0;
 
 	Call_StartForward(g_MapVoteEndForward);
 	Call_PushString(map);
@@ -375,7 +431,6 @@ public void Handler_VoteFinishedGeneric(Menu menu,
 		}
 
 		int iExentedLeft = InternalGetMapMaxExtends(sCurrentMap) - g_Extends;
-		int percent = RoundToFloor(float(item_info[0][VOTEINFO_ITEM_VOTES])/float(num_votes)*100.0);
 
 		CPrintToChatAll("{green}[MCE]{default} %t", "Current Map Extended", percent, num_votes);
 		CPrintToChatAll("{green}[MCE]{default} %t", "Available Extends", iExentedLeft);
@@ -397,8 +452,6 @@ public void Handler_VoteFinishedGeneric(Menu menu,
 	}
 	else if (strcmp(map, VOTE_DONTCHANGE, false) == 0)
 	{
-		int percent = RoundToFloor(float(item_info[0][VOTEINFO_ITEM_VOTES])/float(num_votes)*100.0);
-
 		CPrintToChatAll("{green}[MCE]{default} %t", "Current Map Stays", percent, num_votes);
 		LogAction(-1, -1, "[MCE] Current map continues! The Vote has spoken! (Received \"%d\"\%% of %d votes)", percent, num_votes);
 
@@ -420,8 +473,6 @@ public void Handler_VoteFinishedGeneric(Menu menu,
 		g_HasVoteStarted = false;
 		g_MapVoteCompleted = true;
 		g_PendingRevoteActive = false;
-
-		int percent = RoundToFloor(float(item_info[0][VOTEINFO_ITEM_VOTES])/float(num_votes)*100.0);
 
 		int owner = -1;
 		bool foundNomination = false;
@@ -468,7 +519,12 @@ public void Handler_VoteFinishedGeneric(Menu menu,
 			if (!IsClientInGame(i) || (IsFakeClient(i) && !IsClientSourceTV(i)))
 				continue;
 
-			CPrintToChat(i, "{green}[MCE]{default} %t", "Nextmap Voting Finished", mapInChat, percent, num_votes);
+			if (num_votes > 0)
+				CPrintToChat(i, "{green}[MCE]{default} %t", "Nextmap Voting Finished", mapInChat, percent, num_votes);
+			else if (onlyMap)
+				CPrintToChat(i, "{green}[MCE]{default} %t", "Mode Single Map Selected", mapInChat);
+			else
+				CPrintToChat(i, "{green}[MCE]{default} %t", "Changed Next Map", mapInChat);
 
 			if (g_bShowNominator && foundNomination && owner > 0)
 			{
@@ -538,7 +594,8 @@ public void Handler_MapVoteFinished(Menu menu,
 			LogAction(-1, -1, "[MCE] The top maps had the same number of votes. A revote is needed!");
 			CPrintToChatAll("{green}[MCE]{default} %t", "Tie Vote", mapList.Length);
 
-			SetupWarningTimer(WarningType_Revote, g_ChangeTime, mapList, g_VoteForced);
+			if (!SetupWarningTimer(WarningType_Revote, g_ChangeTime, mapList, g_VoteForced))
+				ResetUnfinishedVote();
 			return;
 		}
 		else if (highest_votes < required_votes)
@@ -572,13 +629,31 @@ public void Handler_MapVoteFinished(Menu menu,
 			CPrintToChatAll("{green}[MCE]{default} %t", "Revote Is Needed", required_percent);
 			CPrintToChatAll("{green}[MCE]{default} %t", "Revote Is Needed New Vote");
 
-			SetupWarningTimer(WarningType_Revote, g_ChangeTime, mapList, g_VoteForced);
+			if (!SetupWarningTimer(WarningType_Revote, g_ChangeTime, mapList, g_VoteForced))
+				ResetUnfinishedVote();
 			return;
 		}
 	}
 
-	// No revote needed, continue as normal.
-	Handler_VoteFinishedGeneric(menu, num_votes, num_clients, client_info, num_items, item_info);
+	char map[PLATFORM_MAX_PATH];
+	GetMapItem(menu, item_info[0][VOTEINFO_ITEM_INDEX], map, sizeof(map));
+	FinishMapVote(map, num_votes, item_info[0][VOTEINFO_ITEM_VOTES]);
+}
+
+bool FormatVoteSpecialItem(const char[] item, char[] display, int maxlen, int client)
+{
+	if (strcmp(item, VOTE_EXTEND, false) == 0)
+		FormatEx(display, maxlen, "%T", "Extend Map", client);
+	else if (strcmp(item, VOTE_DONTCHANGE, false) == 0)
+		FormatEx(display, maxlen, "%T", "Dont Change", client);
+	else if (strcmp(item, LINE_ONE, false) == 0)
+		FormatEx(display, maxlen, "%T", "Line One", client);
+	else if (strcmp(item, LINE_TWO, false) == 0)
+		FormatEx(display, maxlen, "%T", "Line Two", client);
+	else
+		return false;
+
+	return true;
 }
 
 public int Handler_MapVoteMenu(Menu menu, MenuAction action, int param1, int param2)
@@ -587,7 +662,8 @@ public int Handler_MapVoteMenu(Menu menu, MenuAction action, int param1, int par
 	{
 		case MenuAction_End:
 		{
-			g_VoteMenu = null;
+			if (g_VoteMenu == menu)
+				g_VoteMenu = null;
 			delete menu;
 		}
 
@@ -595,6 +671,12 @@ public int Handler_MapVoteMenu(Menu menu, MenuAction action, int param1, int par
 		{
 			static char buffer[255];
 			Format(buffer, sizeof(buffer), "%T", "Vote Nextmap", param1);
+			if (g_MapBallotMode > 0)
+			{
+				char name[MODE_NAME_LENGTH];
+				GetModeName(g_MapBallotMode, name, sizeof(name));
+				Format(buffer, sizeof(buffer), "%s\n%s", name, buffer);
+			}
 			Panel panel = view_as<Panel>(param2);
 			panel.SetTitle(buffer);
 			//DrawPanelText(panel, "Warning: The Position of the Maps are different for each Player.");
@@ -607,25 +689,9 @@ public int Handler_MapVoteMenu(Menu menu, MenuAction action, int param1, int par
 
 			menu.GetItem(param2, map, PLATFORM_MAX_PATH, _, _, _, param1);
 
-			if (strcmp(map, VOTE_EXTEND, false) == 0)
-			{
-				Format(buffer, sizeof(buffer), "%T", "Extend Map", param1);
-			}
-			else if (strcmp(map, VOTE_DONTCHANGE, false) == 0)
-			{
-				Format(buffer, sizeof(buffer), "%T", "Dont Change", param1);
-			}
-			// Mapchooser Extended
-			else if (strcmp(map, LINE_ONE, false) == 0)
-			{
-				Format(buffer, sizeof(buffer),"%T", "Line One", param1);
-			}
-			else if (strcmp(map, LINE_TWO, false) == 0)
-			{
-				Format(buffer, sizeof(buffer),"%T", "Line Two", param1);
-			}
-			// Note that the first part is to discard the spacer line
-			else if (strcmp(map, LINE_SPACER, false) != 0)
+			if (FormatVoteSpecialItem(map, buffer, sizeof(buffer), param1))
+				return RedrawMenuItem(buffer);
+			if (strcmp(map, LINE_SPACER, false) != 0)
 			{
 				char formattedDisplay[PLATFORM_MAX_PATH];
 				InternalFormatMapDisplay(map, formattedDisplay, sizeof(formattedDisplay), param1, false);
@@ -649,6 +715,18 @@ public int Handler_MapVoteMenu(Menu menu, MenuAction action, int param1, int par
 			char mapDisplay[32];
 			if (InternalGetMapTierName(map, mapDisplay, sizeof(mapDisplay)))
 				Format(buffer, sizeof(buffer), "%s [%s]", buffer, mapDisplay);
+
+			if (g_MapBallotMode > 0 && buffer[0])
+			{
+				if (strcmp(map, g_FeaturedModeMap, false) == 0)
+					Format(buffer, sizeof(buffer), "%s · %T", buffer, "Mode History Pick", param1);
+				else
+				{
+					int nominations = GetNominationVotes(map);
+					if (nominations)
+						Format(buffer, sizeof(buffer), "%s · %T", buffer, "Mode Nominations Count", param1, nominations);
+				}
+			}
 
 			if (buffer[0] != '\0')
 			{
@@ -681,6 +759,12 @@ public int Handler_MapVoteMenu(Menu menu, MenuAction action, int param1, int par
 				if (maps.Length)
 				{
 					maps.GetString(GetRandomInt(0, maps.Length - 1), map, PLATFORM_MAX_PATH);
+					if (g_MapBallotMode > 0)
+					{
+						delete maps;
+						FinishMapVote(map, 0, 0);
+						return 0;
+					}
 
 					// Same as a won vote: an RTV changes the map, a round end vote at the end of the round
 					ApplyVoteChangeTime(map);
@@ -696,13 +780,7 @@ public int Handler_MapVoteMenu(Menu menu, MenuAction action, int param1, int par
 			else
 				LogAction(-1, -1, "[MCE] No votes has been receive.");
 
-			g_HasVoteStarted = false;
-			// A cancelled revote must not keep blocking CanMapChooserStartVote()
-			g_PendingRevoteActive = false;
-
-			// Same as after an extend: nominations were locked by the warning
-			if (!g_MapVoteCompleted && g_bLockNominationsAtWarning)
-				CreateTimer(g_fTimerUnlockNoms, UnlockNominations, _, TIMER_FLAG_NO_MAPCHANGE);
+			ResetUnfinishedVote();
 		}
 	}
 

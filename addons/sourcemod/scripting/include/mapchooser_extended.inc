@@ -40,8 +40,8 @@
 #include <mapchooser>
 
 #define MCE_V_MAJOR "1"
-#define MCE_V_MINOR "15"
-#define MCE_V_PATCH "1"
+#define MCE_V_MINOR "16"
+#define MCE_V_PATCH "0"
 
 #define MCE_VERSION MCE_V_MAJOR..."."...MCE_V_MINOR..."."...MCE_V_PATCH
 
@@ -399,6 +399,24 @@ native int GetTiersCount();
  * @return        true if map tiers can display in chat, false otherwise
  */
 native bool MCE_CanShowMapTierInChat();
+
+/**
+ * Looks up a map's mode in the enabled catalog.
+ *
+ * @return Positive mode ID for a playable map in the current rotation, or 0 with an empty display.
+ */
+native int MCE_GetMapMode(const char[] map, char[] display, int maxlen);
+
+/**
+ * Returns the minimum number of human players for an ID from MCE_GetMapMode.
+ * Unknown IDs and disabled mode voting return 0.
+ */
+native int MCE_GetModeMinPlayers(int mode);
+
+/**
+ * Returns whether internal map votes use the mode stage on this rotation.
+ */
+native bool MCE_ModeVoteActive();
 
 public SharedPlugin __pl_mapchooser_extended =
 {

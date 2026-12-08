@@ -54,6 +54,9 @@ stock void API_NativesInit()
 	CreateNative("SimulateMapEnd", Native_SimulateMapEnd);
 	CreateNative("MCE_GetMapDescription", Native_GetMapDescription);
 	CreateNative("MCE_GetMapDisplayName", Native_GetMapDisplayName);
+	CreateNative("MCE_GetMapMode", Native_GetMapMode);
+	CreateNative("MCE_GetModeMinPlayers", Native_GetModeMinPlayers);
+	CreateNative("MCE_ModeVoteActive", Native_ModeVoteActive);
 	CreateNative("GetMapTier", Native_GetMapTier);
 	CreateNative("GetMapTierName", Native_GetMapTierName);
 	CreateNative("GetTierNameFromInt", Native_GetTierNameFromInt);
@@ -215,12 +218,40 @@ public int Native_CanNominate(Handle plugin, int numParams)
 	}
 
 	// With nomination votes the number of nominated maps is not limited
-	if (!g_bNominationVotes && GetNominateCount() >= GetVoteSize())
+	if (!g_bNominationVotes && !ModeVotingEnabled() && GetNominateCount() >= GetVoteSize())
 	{
 		return view_as<int>(CanNominate_No_VoteFull);
 	}
 
 	return view_as<int>(CanNominate_Yes);
+}
+
+public int Native_ModeVoteActive(Handle plugin, int numParams)
+{
+	return view_as<int>(ModeVotingEnabled());
+}
+
+public int Native_GetMapMode(Handle plugin, int numParams)
+{
+	char map[PLATFORM_MAX_PATH], display[MODE_NAME_LENGTH];
+	int mode;
+	if (ModeVotingEnabled())
+	{
+		GetNativeString(1, map, sizeof(map));
+		mode = FindMapInModeIndex(g_ModeRotation, map);
+		if (mode > 0)
+			GetModeName(mode, display, sizeof(display));
+	}
+
+	int maxlen = GetNativeCell(3);
+	if (maxlen > 0)
+		SetNativeString(2, display, maxlen, true);
+	return mode;
+}
+
+public int Native_GetModeMinPlayers(Handle plugin, int numParams)
+{
+	return ModeVotingEnabled() ? GetModeMinPlayers(GetNativeCell(1)) : 0;
 }
 
 public int Native_ExcludeMap(Handle plugin, int numParams)
@@ -418,6 +449,8 @@ public int Native_GetMapGroupRestriction(Handle plugin, int numParams)
 	char[] map = new char[len+1];
 	GetNativeString(1, map, len+1);
 
+	int mode = ModeVotingEnabled() ? FindCatalogMapMode(map) : -1;
+
 	// Nomination votes: nominating a map that is already nominated adds a vote, not a map of the group
 	if (g_bNominationVotes && GetNominationVotes(map) > 0)
 		return -1;
@@ -441,6 +474,9 @@ public int Native_GetMapGroupRestriction(Handle plugin, int numParams)
 					continue;
 
 				g_NominateList.GetString(i, map_, PLATFORM_MAX_PATH);
+				if (mode >= 0 && FindCatalogMapMode(map_) != mode)
+					continue;
+
 				int tmp = InternalGetMapGroups(map_, groups_, sizeof(groups_));
 				if (FindIntInArray(groups_, tmp, groups[group]) != -1)
 					groupcur++;
@@ -460,7 +496,8 @@ public int Native_GetMapGroupRestriction(Handle plugin, int numParams)
 						static int oldgroups[32];
 						int tmp = InternalGetMapGroups(oldmap, oldgroups, sizeof(oldgroups));
 						// The old map only leaves the group if nobody else nominated it
-						if (FindIntInArray(oldgroups, tmp, groups[group]) != -1 && GetNominationVotes(oldmap) == 1)
+						if ((mode < 0 || FindCatalogMapMode(oldmap) == mode) &&
+							FindIntInArray(oldgroups, tmp, groups[group]) != -1 && GetNominationVotes(oldmap) == 1)
 							okay = true;
 					}
 				}

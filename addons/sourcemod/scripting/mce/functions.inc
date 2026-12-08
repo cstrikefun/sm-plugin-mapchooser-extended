@@ -158,6 +158,8 @@ stock void InitializeMapVoteSettings()
 			LogError("Unable to create a valid map list.");
 	}
 
+	LoadMultimodModes();
+
 	// Disable the next level vote in TF2 and CS:GO
 	// In TF2, this has two effects: 1. Stop the next level vote (which overlaps rtv functionality).
 	// 2. Stop the built-in end level vote.  This is the only thing that happens in CS:GO
@@ -212,6 +214,10 @@ stock void SetMapEndCooldown(StringMap list, const char[] map, int cooldown)
 
 stock void CleanOnMapEnd()
 {
+	g_ModeAdvanceTimer = null;
+	g_ModeStartForwardSent = false;
+	g_PendingVoteMode = 0;
+	g_MapBallotMode = 0;
 	g_HasVoteStarted = false;
 	g_WaitingForVote = false;
 	g_PendingRevoteActive = false;
@@ -324,17 +330,26 @@ stock void NominationsOnClientDisconnect(int client)
 }
 
 // Player nominations, plus the admin (owner 0) nominations that don't fit in the reserved slots (mce_include_reserved)
-stock int GetNominateCount()
+stock int GetNominateCount(int mode = -1, bool applyReserve = true)
 {
-	int admins = 0;
+	int admins, count;
+	char map[PLATFORM_MAX_PATH];
 	for (int i = 0; i < g_NominateOwners.Length; i++)
 	{
+		if (mode >= 0)
+		{
+			g_NominateList.GetString(i, map, sizeof(map));
+			if (FindCatalogMapMode(map) != mode)
+				continue;
+		}
+
+		count++;
 		if (!g_NominateOwners.Get(i))
 			admins++;
 	}
 
-	int overflow = admins - GetVoteSize(1);
-	return g_NominateOwners.Length - admins + (overflow > 0 ? overflow : 0);
+	int reserved = GetVoteSize(1);
+	return applyReserve ? count - (admins < reserved ? admins : reserved) : count;
 }
 
 // Index of the nomination of map made by owner (0 = admin nomination), -1 if there is none
@@ -391,7 +406,7 @@ stock bool IsFirstNominationOfMap(int index)
  * by the most players first, a tie for the last slots is drawn at random.
  * Without nomination votes every map has one nomination and they all fit, unless the cvars changed mid-map.
  */
-stock ArrayList GetVoteNominations()
+stock ArrayList GetVoteNominations(StringMap pool = null)
 {
 	int arraySize = ByteCountToCells(PLATFORM_MAX_PATH);
 	ArrayList maps = new ArrayList(arraySize);
@@ -403,6 +418,15 @@ stock ArrayList GetVoteNominations()
 	for (int i = 0; i < g_NominateList.Length; i++)
 	{
 		g_NominateList.GetString(i, map, sizeof(map));
+
+		if (pool != null)
+		{
+			char key[PLATFORM_MAX_PATH];
+			strcopy(key, sizeof(key), map);
+			StringToLowerCase(key);
+			if (!pool.ContainsKey(key))
+				continue;
+		}
 
 		int index = -1;
 		static char known[PLATFORM_MAX_PATH];
@@ -567,6 +591,7 @@ public Action Timer_StartMapVote(Handle timer, DataPack data)
 	{
 		ClearWarningCountdown(timer);
 		g_WarningInProgress = false;
+		g_PendingRevoteActive = false;
 		delete g_WarningMapList;
 
 		if (g_bLockNominationsAtWarning)
@@ -733,7 +758,9 @@ bool RemoveStringFromArray(ArrayList array, char[] str)
 
 public Action UnlockNominations(Handle timer)
 {
-	SetNominationsLocked(false);
+	// An unlock left by a previous vote must not unlock an active warning or ballot.
+	if (timer == null || (!g_HasVoteStarted && !g_WarningInProgress && !g_WaitingForVote))
+		SetNominationsLocked(false);
 	return Plugin_Continue;
 }
 
@@ -751,12 +778,9 @@ void SetNominationsLocked(bool lock)
 #endif
 }
 
-// nominations: the nominated maps that go in the vote (GetVoteNominations()), the random maps respect their groups
-void CreateNextVote(ArrayList nominations)
+// mode == 0: classic rotation. mode == -1: any catalog mode. mode > 0: only that mode.
+ArrayList BuildVoteMapPool(int mode = 0)
 {
-	assert(g_NextMapList)
-	g_NextMapList.Clear();
-
 	static char map[PLATFORM_MAX_PATH];
 	static char currentMap[PLATFORM_MAX_PATH];
 	ArrayList tempMaps = g_MapList.Clone();
@@ -791,6 +815,78 @@ void CreateNextVote(ArrayList nominations)
 		}
 	}
 
+	if (mode != 0)
+	{
+		StringMap seen = new StringMap();
+		for (int i = tempMaps.Length - 1; i >= 0; i--)
+		{
+			tempMaps.GetString(i, map, sizeof(map));
+			int mapMode = FindCatalogMapMode(map);
+			if (mapMode <= 0 || (mode > 0 && mapMode != mode) || !IsMapValidEx(map))
+			{
+				tempMaps.Erase(i);
+				continue;
+			}
+
+			StringToLowerCase(map);
+			if (!seen.SetValue(map, 1, false))
+				tempMaps.Erase(i);
+		}
+		delete seen;
+	}
+	return tempMaps;
+}
+
+// History is bounded by SourceMod. Maps outside the history tie for oldest.
+int FindLeastRecentlyPlayed(ArrayList candidates, StringMap nominated, StringMap groups, bool restrictMaps)
+{
+	int historySize = GetMapHistorySize();
+	if (!historySize)
+		return -1;
+
+	StringMap latest = new StringMap();
+	char map[PLATFORM_MAX_PATH], reason[2];
+	int started, previous;
+	for (int i = 0; i < historySize; i++)
+	{
+		GetMapHistory(i, map, sizeof(map), reason, sizeof(reason), started);
+		StringToLowerCase(map);
+		if (!latest.GetValue(map, previous) || started > previous)
+			latest.SetValue(map, started);
+	}
+
+	int best = -1, oldest, ties;
+	for (int i = 0; i < candidates.Length; i++)
+	{
+		candidates.GetString(i, map, sizeof(map));
+		if (restrictMaps && !CanMapFillVote(map, groups))
+			continue;
+		StringToLowerCase(map);
+		if (nominated.ContainsKey(map))
+			continue;
+
+		int lastPlayed;
+		latest.GetValue(map, lastPlayed);
+		if (best == -1 || lastPlayed < oldest)
+		{
+			best = i;
+			oldest = lastPlayed;
+			ties = 1;
+		}
+		else if (lastPlayed == oldest && GetRandomInt(1, ++ties) == 1)
+			best = i;
+	}
+	delete latest;
+	return best;
+}
+
+// Random maps honor the groups of the nominations already selected for this ballot.
+void CreateNextVote(ArrayList nominations, ArrayList tempMaps, StringMap nominated = null)
+{
+	g_NextMapList.Clear();
+	g_FeaturedModeMap[0] = '\0';
+	char map[PLATFORM_MAX_PATH];
+	bool restrictionsActive = InternalAreRestrictionsActive();
 	int voteSize = GetVoteSize(2);
 
 	// group id -> number of maps of this group already in the vote
@@ -803,13 +899,40 @@ void CreateNextVote(ArrayList nominations)
 		CountMapInGroups(map, groupmap);
 	}
 
+	// In a mode ballot, use the first free slot for a map outside recent play.
+	// Explicit/admin nominations keep their existing priority.
+	if (nominated != null && nominations.Length < voteSize)
+	{
+		int oldest = FindLeastRecentlyPlayed(tempMaps, nominated, groupmap, restrictionsActive);
+		if (oldest >= 0)
+		{
+			tempMaps.GetString(oldest, map, sizeof(map));
+			strcopy(g_FeaturedModeMap, sizeof(g_FeaturedModeMap), map);
+			tempMaps.Erase(oldest);
+			CountMapInGroups(map, groupmap);
+			g_NextMapList.PushString(map);
+		}
+	}
+
 	// find random maps which honor all restrictions
-	while (g_NextMapList.Length < voteSize && tempMaps.Length)
+	int randomSlots = nominated != null ? voteSize - nominations.Length : voteSize;
+	while (g_NextMapList.Length < randomSlots && tempMaps.Length)
 	{
 		int b = GetRandomInt(0, tempMaps.Length - 1);
 		tempMaps.GetString(b, map, PLATFORM_MAX_PATH);
 		// A map that fails a restriction now keeps failing it for this vote, never draw it again
-		tempMaps.Erase(b);
+		if (b != tempMaps.Length - 1)
+			tempMaps.SwapAt(b, tempMaps.Length - 1);
+		tempMaps.Erase(tempMaps.Length - 1);
+
+		if (nominated != null)
+		{
+			char key[PLATFORM_MAX_PATH];
+			strcopy(key, sizeof(key), map);
+			StringToLowerCase(key);
+			if (nominated.ContainsKey(key))
+				continue;
+		}
 
 		if (restrictionsActive && !CanMapFillVote(map, groupmap))
 			continue;
@@ -819,7 +942,6 @@ void CreateNextVote(ArrayList nominations)
 	}
 
 	delete groupmap;
-	delete tempMaps;
 }
 
 // Nomination restrictions for a random map of the vote, groupmap counts the maps already in the vote per group
@@ -877,7 +999,8 @@ bool CanVoteStart()
 stock bool SetupWarningTimer(WarningType type, MapChange when=MapChange_MapEnd, ArrayList mapList=null, bool force=false)
 {
 	// g_WaitingForVote: the retry countdown of InitiateVote() is running and will start the vote itself
-	if (!g_MapList.Length || g_ChangeMapInProgress || g_HasVoteStarted || g_WaitingForVote || (!force && ((when == MapChange_MapEnd && !g_bEndOfMapVote) || g_MapVoteCompleted)))
+	if (!g_MapList.Length || g_ChangeMapInProgress || g_HasVoteStarted || g_WaitingForVote ||
+		(type != WarningType_Revote && g_PendingRevoteActive) || (!force && ((when == MapChange_MapEnd && !g_bEndOfMapVote) || g_MapVoteCompleted)))
 	{
 		// We own mapList
 		delete mapList;

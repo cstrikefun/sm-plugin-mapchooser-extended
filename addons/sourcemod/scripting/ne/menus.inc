@@ -53,7 +53,7 @@ public int Handler_NominateListMenu(Menu menu, MenuAction action, int param1, in
 	return 0;
 }
 
-Action AttemptNominate(int client, const char[] filter = "")
+Action AttemptNominate(int client, const char[] filter = "", int mode = 0)
 {
 	if (!client)
 	{
@@ -73,9 +73,17 @@ Action AttemptNominate(int client, const char[] filter = "")
 		return Plugin_Handled;
 	}
 
-	Menu menu = BuildMapMenu(filter[0] ? filter : "", filter[0] ? -1 : client);
+	if (!mode && !filter[0] && UseNominationModes())
+	{
+		DisplayNominationModes(client);
+		return Plugin_Handled;
+	}
+
+	g_NominationMenuMode[client] = mode;
+	Menu menu = BuildMapMenu(filter, filter[0] ? -1 : client, mode);
 
 	menu.SetTitle("%T", "NE Nominate Title", client);
+	menu.ExitBackButton = mode > 0;
 
 	menu.Display(client, MENU_TIME_FOREVER);
 	return Plugin_Handled;
@@ -293,7 +301,7 @@ stock bool IsSettingsMenuItem(const char[] info)
 	return strcmp(info, "hide_tiers") == 0 || strcmp(info, "show_unavailable") == 0 || strcmp(info, "show_nominated") == 0;
 }
 
-Menu BuildMapMenu(const char[] filter, int client = -1)
+Menu BuildMapMenu(const char[] filter, int client = -1, int mode = 0)
 {
 	// Always create a new menu - no more global menu reuse
 	Menu menu = new Menu(Handler_MapSelectMenu, MENU_ACTIONS_DEFAULT|MenuAction_DrawItem|MenuAction_DisplayItem);
@@ -332,9 +340,17 @@ Menu BuildMapMenu(const char[] filter, int client = -1)
 	UpdateSortedMapList();
 
 	char display[PLATFORM_MAX_PATH];
+	bool grouped = UseNominationModes();
+	char modeName[96];
 	for (int i = 0; i < g_SortedMapList.Length; i++)
 	{
 		g_SortedMapList.GetString(i, map, sizeof(map));
+		if (grouped)
+		{
+			int mapMode = MCE_GetMapMode(map, modeName, sizeof(modeName));
+			if (!mapMode || (mode && mode != mapMode))
+				continue;
+		}
 
 		// If client has cookies cached and doesnt want to show unavailable maps,
 		// hide the ones that are currently not nominable.
@@ -440,6 +456,12 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 
 	switch (action)
 	{
+		case MenuAction_Cancel:
+		{
+			if (param2 == MenuCancel_ExitBack && UseNominationModes())
+				DisplayNominationModes(param1);
+		}
+
 		case MenuAction_End:
 		{
 			// SourceMod still ends the menu after a selection that displayed it again: the player
@@ -462,14 +484,14 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 			if (strcmp(map, "show_unavailable", false) == 0)
 			{
 				g_bShowUnavailableMaps[param1] = !g_bShowUnavailableMaps[param1];
-				AttemptNominate(param1, "");
+				AttemptNominate(param1, "", g_NominationMenuMode[param1]);
 				return 0;
 			}
 
 			if (strcmp(map, "hide_tiers", false) == 0)
 			{
 				g_bHideMapsTiers[param1] = !g_bHideMapsTiers[param1];
-				AttemptNominate(param1, "");
+				AttemptNominate(param1, "", g_NominationMenuMode[param1]);
 				return 0;
 			}
 
@@ -516,7 +538,14 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 				return 0;
 			}
 
+			if (!CheckNominationMode(param1, map))
+				return 0;
 			NominateResult result = NominateMap(map, false, param1);
+			if (result == Nominate_InvalidMap)
+			{
+				CPrintToChat(param1, "{green}[NE]{default} %t", "NE Map Not In Pool", map);
+				return 0;
+			}
 
 			/* Don't need to check for InvalidMap because the menu did that already */
 			if (result == Nominate_AlreadyInVote)
