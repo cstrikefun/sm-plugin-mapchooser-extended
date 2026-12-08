@@ -6,16 +6,18 @@
 
 ## Группы голосования
 
-Первый тур предлагает до восьми групп в порядке их первого появления в конфиге. Если доступные группы и служебные пункты не помещаются на один экран, меню поддерживает переход на следующую страницу. Второй тур предлагает доступные карты победившей группы.
+Первый тур предлагает до десяти групп в порядке их первого появления в конфиге. Если доступные группы и служебные пункты не помещаются на один экран, меню поддерживает переход на следующую страницу. Второй тур предлагает доступные карты победившей группы.
 
 | Группа | Типы карт |
 |---|---|
-| Мини-игры и кооп | `minigames`, `mg_skill`, `sports`, `team_adventure`, `tower_defense`, `deathrun`, `coop`, `zombie_riot`, `zombie_escape` |
-| Bhop и KZ | `bhop`, `kz` |
-| Сёрф на прохождение | `surf_skill` |
-| Сёрф RPG | `surf_rpg` |
-| Бои и арены | `public`, `aim`, `awp`, `knife`, `grenade`, `gungame`, `surf_combat` |
-| Маньяк | `maniac` |
+| MiniGames | `minigames`, `mg_skill`, `sports`, `deathrun`, `zombie_escape` |
+| Co-op | `team_adventure`, `tower_defense`, `coop`, `zombie_riot` |
+| Bhop / KZ | `bhop`, `kz` |
+| Skill Surf | `surf_skill` |
+| Surf RPG | `surf_rpg` |
+| PvP | `public`, `aim`, `awp`, `knife`, `grenade`, `gungame`, `surf_combat` |
+| 35HP | `35hp` |
+| Maniac | `maniac` |
 | Jail | `jailbreak` |
 | HNS | `hns`, `prop_hunt` |
 
@@ -26,7 +28,8 @@
 | `public` | `cs_`, `de_`, `fy_` и обе версии `$2000$` | 30 | 24 | 24 | 2 |
 | `aim` | `aim_`, `2rooms_advancev3`, `fun_matrix_trilogie` | 4 | 4 | 4 | 2 |
 | `awp` | `awp_` с профилем AWP | 4 | 4 | 4 | 2 |
-| `knife` | `35hp_` с парашютом и ножевые арены на поездах и шоссе | 7 | 6 | 6 | 2 |
+| `35hp` | Карты с префиксом `35hp_` и парашютом | 4 | 4 | 4 | 2 |
+| `knife` | Ножевые арены на поездах и шоссе | 3 | 2 | 2 | 2 |
 | `grenade` | Гранатная арена `grenade_snowballs` | 1 | 1 | 1 | 2 |
 | `sports` | `ka_soccer_*` и две карты волейбола | 5 | 5 | 5 | 2 |
 | `minigames` | Разнообразные мини-игры, смешанные арены и гонки с PvP | 33 | 30 | 30 | 2 |
