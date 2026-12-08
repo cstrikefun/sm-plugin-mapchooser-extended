@@ -9,12 +9,15 @@
 * ============================================================================
 */
 
+#include "adaptive_ballot.inc"
+
 stock void InitializeMapLists()
 {
 	int arraySize = ByteCountToCells(PLATFORM_MAX_PATH);
 	g_MapList = new ArrayList(arraySize);
 	g_NominateList = new ArrayList(arraySize);
 	g_NominateOwners = new ArrayList(1);
+	g_NominationOrder = new StringMap();
 	g_OldMapList = new StringMap();
 	g_TimeMapList = new StringMap();
 	g_NextMapList = new ArrayList(arraySize);
@@ -199,6 +202,8 @@ stock void ClearNominationsLists()
 	// Wipe out our nominations list
 	g_NominateOwners.Clear();
 	g_NominateList.Clear();
+	g_NominationOrder.Clear();
+	g_NextNominationOrder = 0;
 }
 
 // Cooldown of the map that just ended: keep a longer one it already has (its group cooldown, an admin exclude...)
@@ -218,6 +223,7 @@ stock void CleanOnMapEnd()
 	g_ModeStartForwardSent = false;
 	g_PendingVoteMode = 0;
 	g_MapBallotMode = 0;
+	delete g_AdaptiveVoteNominations;
 	g_HasVoteStarted = false;
 	g_WaitingForVote = false;
 	g_PendingRevoteActive = false;
@@ -324,9 +330,36 @@ stock void NominationsOnClientDisconnect(int client)
 	Forward_OnNominationRemoved(oldmap, g_NominateOwners.Get(index));
 	Forward_OnNominationDisconnect(oldmap, g_NominateOwners.Get(index));
 
+	EraseNomination(index, oldmap);
+	ClearStoredNomination(client);
+}
+
+// Preserve the first nomination while at least one supporter still nominates this map.
+void RememberNominationOrder(const char[] map)
+{
+	char key[PLATFORM_MAX_PATH];
+	strcopy(key, sizeof(key), map);
+	StringToLowerCase(key);
+	if (!g_NominationOrder.ContainsKey(key))
+		g_NominationOrder.SetValue(key, ++g_NextNominationOrder);
+}
+
+void ForgetNominationOrder(const char[] map)
+{
+	if (GetNominationVotes(map))
+		return;
+
+	char key[PLATFORM_MAX_PATH];
+	strcopy(key, sizeof(key), map);
+	StringToLowerCase(key);
+	g_NominationOrder.Remove(key);
+}
+
+void EraseNomination(int index, const char[] map)
+{
 	g_NominateOwners.Erase(index);
 	g_NominateList.Erase(index);
-	ClearStoredNomination(client);
+	ForgetNominationOrder(map);
 }
 
 // Player nominations, plus the admin (owner 0) nominations that don't fit in the reserved slots (mce_include_reserved)
@@ -348,7 +381,7 @@ stock int GetNominateCount(int mode = -1, bool applyReserve = true)
 			admins++;
 	}
 
-	int reserved = GetVoteSize(1);
+	int reserved = GetVoteSize(1, mode);
 	return applyReserve ? count - (admins < reserved ? admins : reserved) : count;
 }
 
@@ -406,13 +439,13 @@ stock bool IsFirstNominationOfMap(int index)
  * by the most players first, a tie for the last slots is drawn at random.
  * Without nomination votes every map has one nomination and they all fit, unless the cvars changed mid-map.
  */
-stock ArrayList GetVoteNominations(StringMap pool = null)
+stock ArrayList GetVoteNominations(StringMap pool = null, int mode = 0)
 {
 	int arraySize = ByteCountToCells(PLATFORM_MAX_PATH);
 	ArrayList maps = new ArrayList(arraySize);
 	ArrayList votes = new ArrayList();		// Player nominations of each map of maps, -1 once the map is in the vote
 	ArrayList result = new ArrayList(arraySize);
-	int voteSize = GetVoteSize(2);
+	int voteSize = GetVoteSize(2, mode);
 
 	static char map[PLATFORM_MAX_PATH];
 	for (int i = 0; i < g_NominateList.Length; i++)
@@ -461,8 +494,8 @@ stock ArrayList GetVoteNominations(StringMap pool = null)
 	}
 
 	int admins = result.Length;
-	int overflow = admins - GetVoteSize(1);
-	int playerSlots = GetVoteSize(0) - (overflow > 0 ? overflow : 0);
+	int overflow = admins - GetVoteSize(1, mode);
+	int playerSlots = GetVoteSize(0, mode) - (overflow > 0 ? overflow : 0);
 	if (playerSlots > voteSize - admins)
 		playerSlots = voteSize - admins;
 
@@ -592,6 +625,7 @@ public Action Timer_StartMapVote(Handle timer, DataPack data)
 		ClearWarningCountdown(timer);
 		g_WarningInProgress = false;
 		g_PendingRevoteActive = false;
+		delete g_AdaptiveVoteNominations;
 		delete g_WarningMapList;
 
 		if (g_bLockNominationsAtWarning)
@@ -881,13 +915,13 @@ int FindLeastRecentlyPlayed(ArrayList candidates, StringMap nominated, StringMap
 }
 
 // Random maps honor the groups of the nominations already selected for this ballot.
-void CreateNextVote(ArrayList nominations, ArrayList tempMaps, StringMap nominated = null)
+void CreateNextVote(ArrayList nominations, ArrayList tempMaps, StringMap nominated = null, int mode = 0)
 {
 	g_NextMapList.Clear();
 	g_FeaturedModeMap[0] = '\0';
 	char map[PLATFORM_MAX_PATH];
 	bool restrictionsActive = InternalAreRestrictionsActive();
-	int voteSize = GetVoteSize(2);
+	int voteSize = GetVoteSize(2, mode);
 
 	// group id -> number of maps of this group already in the vote
 	StringMap groupmap = new StringMap();
@@ -1140,9 +1174,12 @@ stock bool AddExtendToMenu(Menu menu, MapChange when, char[] added, int maxlen)
 	return false;
 }
 
-// 0 = IncludeMaps, 1 = Reserved, 2 = IncludeMaps+Reserved
-stock int GetVoteSize(int what = 0)
+// 0 = regular nomination slots, 1 = additional reserved slots, 2 = total map slots.
+stock int GetVoteSize(int what = 0, int mode = 0)
 {
+	if (mode > 0)
+		return what == 1 ? 0 : g_Cvar_ModeMaps.IntValue;
+
 	int voteSize = g_iIncludeMaps;
 	int includeMapsReserved = g_iIncludeMapsReserved;
 
@@ -1202,8 +1239,7 @@ void CheckMapRestrictions(bool time = false, bool players = false)
 		{
 			Forward_OnNominationRemoved(map, g_NominateOwners.Get(i));
 
-			g_NominateList.Erase(i);
-			g_NominateOwners.Erase(i);
+			EraseNomination(i, map);
 			ClearStoredNomination(client);
 		}
 	}

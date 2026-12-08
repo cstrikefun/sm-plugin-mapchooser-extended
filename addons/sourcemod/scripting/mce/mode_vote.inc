@@ -1,3 +1,5 @@
+#include "map_classification.inc"
+
 void LoadModeCatalogEntries(KeyValues config, const char[] section, StringMap entries, int typeId)
 {
 	if (!config.JumpToKey(section))
@@ -19,7 +21,17 @@ void LoadModeCatalogEntries(KeyValues config, const char[] section, StringMap en
 			if (entries.SetValue(key, typeId, false))
 				continue;
 
-			if (StrEqual(section, "maps"))
+			if (StrEqual(section, "profiles"))
+			{
+				int firstTypeId;
+				entries.GetValue(key, firstTypeId);
+				if (firstTypeId > 0 && firstTypeId != typeId)
+				{
+					entries.SetValue(key, -1);
+					LogError("[MCE] Map cfg profile %s belongs to more than one type; ignoring it as a classification rule.", key);
+				}
+			}
+			else if (StrEqual(section, "maps"))
 			{
 				LogError("[MCE] Map %s belongs to more than one type; using its first entry.", key);
 			}
@@ -39,31 +51,13 @@ void LoadModeCatalogEntries(KeyValues config, const char[] section, StringMap en
 	config.GoBack();
 }
 
-int FindModeCatalogType(const char[] map, StringMap maps, StringMap prefixes, int fallbackTypeId)
-{
-	int typeId;
-	if (maps.GetValue(map, typeId))
-		return typeId;
-
-	if (prefixes.Size)
-	{
-		char prefix[PLATFORM_MAX_PATH];
-		strcopy(prefix, sizeof(prefix), map);
-		for (int length = strlen(prefix); length > 0; length--)
-		{
-			prefix[length] = '\0';
-			if (prefixes.GetValue(prefix, typeId))
-				return typeId;
-		}
-	}
-	return fallbackTypeId;
-}
-
 void LoadMultimodModes()
 {
 	delete g_MapTypes;
 	delete g_VoteGroups;
 	delete g_ModeRotation;
+	delete g_ModeClassifications;
+	delete g_ModeReviewMaps;
 
 	char configuredPath[PLATFORM_MAX_PATH], path[PLATFORM_MAX_PATH];
 	g_Cvar_ModeCatalog.GetString(configuredPath, sizeof(configuredPath));
@@ -89,6 +83,8 @@ void LoadMultimodModes()
 
 	StringMap maps = new StringMap();
 	StringMap prefixes = new StringMap();
+	StringMap profiles = new StringMap();
+	StringMap typeIds = new StringMap();
 	StringMap namedGroups = new StringMap();
 	g_MapTypes = new ArrayList(sizeof(MultimodMapType));
 	g_VoteGroups = new ArrayList(sizeof(MultimodVoteGroup));
@@ -96,7 +92,10 @@ void LoadMultimodModes()
 
 	do
 	{
-		if (!config.GetNum("enabled", 1))
+		char typeKey[PLATFORM_MAX_PATH];
+		config.GetSectionName(typeKey, sizeof(typeKey));
+		StringToLowerCase(typeKey);
+		if (StrEqual(typeKey, "_vote_groups") || !config.GetNum("enabled", 1))
 			continue;
 
 		MultimodMapType type;
@@ -119,10 +118,6 @@ void LoadMultimodModes()
 			continue;
 
 		bool fallback = config.GetNum("fallback") == 1;
-		if (config.JumpToKey("maps") || config.JumpToKey("prefixes"))
-			config.GoBack();
-		else if (!fallback)
-			continue;
 
 		if (!groupName[0] || !namedGroups.GetValue(groupName, type.voteGroup))
 		{
@@ -139,8 +134,11 @@ void LoadMultimodModes()
 		}
 
 		int typeId = g_MapTypes.PushArray(type, sizeof(type)) + 1;
+		if (IsModeIdentifier(typeKey) && !typeIds.SetValue(typeKey, typeId, false))
+			LogError("[MCE] Duplicate type identifier %s; mce_type uses the first entry.", typeKey);
 		LoadModeCatalogEntries(config, "maps", maps, typeId);
 		LoadModeCatalogEntries(config, "prefixes", prefixes, typeId);
+		LoadModeCatalogEntries(config, "profiles", profiles, typeId);
 		if (fallback)
 		{
 			if (!fallbackTypeId)
@@ -156,10 +154,21 @@ void LoadMultimodModes()
 		}
 	}
 	while (config.GotoNextKey());
+	LoadGroupVoteSettings(config);
 	delete config;
 	delete namedGroups;
 
+	char directory[PLATFORM_MAX_PATH];
+	g_Cvar_ModeMapConfigs.GetString(directory, sizeof(directory));
+	if (directory[0] && !IsModeMapCfgDirectory(directory))
+	{
+		LogError("[MCE] Invalid mce_mode_mapconfigs directory; map cfg classification disabled.");
+		directory[0] = '\0';
+	}
+
 	g_ModeRotation = new StringMap();
+	g_ModeClassifications = new StringMap();
+	g_ModeReviewMaps = new ArrayList(ByteCountToCells(PLATFORM_MAX_PATH));
 	int unclassified, missing;
 	char map[PLATFORM_MAX_PATH], key[PLATFORM_MAX_PATH];
 	for (int i = 0; i < g_MapList.Length; i++)
@@ -167,11 +176,18 @@ void LoadMultimodModes()
 		g_MapList.GetString(i, map, sizeof(map));
 		strcopy(key, sizeof(key), map);
 		StringToLowerCase(key);
-		int typeId = FindModeCatalogType(key, maps, prefixes, fallbackTypeId);
+		ModeClassification result;
+		int typeId = ClassifyModeMap(map, key, directory, maps, typeIds, profiles, prefixes, fallbackTypeId, result);
+		g_ModeClassifications.SetArray(key, result, sizeof(result));
+		if (!IsMapValidEx(map))
+		{
+			missing++;
+			continue;
+		}
+		if (!typeId || result.source == ModeSource_Fallback || result.issue != ModeCfgIssue_None)
+			g_ModeReviewMaps.PushString(map);
 		if (!typeId)
 			unclassified++;
-		else if (!IsMapValidEx(map))
-			missing++;
 		else
 		{
 			g_ModeRotation.SetValue(key, typeId);
@@ -188,13 +204,15 @@ void LoadMultimodModes()
 	}
 	delete maps;
 	delete prefixes;
+	delete profiles;
+	delete typeIds;
 
-	if (g_Cvar_ModeVote.BoolValue && (g_ModeRotation.Size || missing))
+	if (g_Cvar_ModeVote.BoolValue)
 	{
 		if (unclassified)
-			LogMessage("[MCE] Maplist entries without a mode: %d.", unclassified);
+			LogMessage("[MCE] Playable maplist entries without a mode: %d. See sm_mce_unclassified.", unclassified);
 		if (missing)
-			LogMessage("[MCE] Catalog entries in maplist without a playable BSP: %d.", missing);
+			LogMessage("[MCE] Maplist entries without a playable BSP: %d.", missing);
 	}
 }
 
@@ -320,7 +338,9 @@ ArrayList GetEligibleVoteModes()
 
 void StartModeVote(MapChange when, bool force)
 {
-	ArrayList modes = GetEligibleVoteModes();
+	ArrayList eligible = GetEligibleVoteModes();
+	ArrayList modes = SelectModeBallot(eligible, g_Cvar_ModeChoices.IntValue);
+	delete eligible;
 	if (!modes.Length)
 	{
 		delete modes;

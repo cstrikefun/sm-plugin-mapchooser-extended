@@ -16,6 +16,7 @@ stock void CommandsInit()
 
 	// Mapchooser Extended Commands
 	RegAdminCmd("mce_reload_maplist", Command_ReloadMaps, ADMFLAG_CHANGEMAP, "mce_reload_maplist - Reload the Official Maplist file.");
+	RegAdminCmd("sm_mce_unclassified", Command_UnclassifiedMaps, ADMFLAG_CHANGEMAP, "Lists playable maps with unknown, fallback or conflicting mode classification.");
 
 	RegConsoleCmd("sm_extends", Command_ExtendsLeft, "sm_extends - Shows how many extends are left on the current map.");
 	RegConsoleCmd("sm_extendsleft", Command_ExtendsLeft, "sm_extendsleft - Shows how many extends are left on the current map.");
@@ -63,6 +64,15 @@ public Action Command_SetNextmap(int client, int args)
 public Action Command_ReloadMaps(int client, int args)
 {
 	InitializeOfficialMapList();
+	return Plugin_Handled;
+}
+
+public Action Command_UnclassifiedMaps(int client, int args)
+{
+	if (client && GetCmdReplySource() == SM_REPLY_TO_CHAT)
+		CPrintToChat(client, "{green}[MCE]{default} %t", "MCE See Console For Output");
+
+	PrintModeReviewMaps(client);
 	return Plugin_Handled;
 }
 
@@ -124,8 +134,11 @@ public Action Command_ShowConfig(int client, int args)
 	PrintToConsole(client, "%-15s %s", "Display Name: ", hasDisplayName ? displayName : "None");
 	PrintToConsole(client, "%-15s %s", "Description: ", descr ? desc : "None");
 	PrintToConsole(client, "%-15s %s", "Menu Display: ", formattedName);
-	if (ModeVotingEnabled())
+	if (g_Cvar_ModeVote.BoolValue || g_ModeRotation != null)
 	{
+		char modeSource[PLATFORM_MAX_PATH + 64];
+		FormatModeClassification(map, modeSource, sizeof(modeSource));
+		PrintToConsole(client, "%-15s %s", "Mode source:", modeSource);
 		MultimodMapType type;
 		if (GetRotationMapType(map, type))
 		{

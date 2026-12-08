@@ -466,7 +466,7 @@ public int Native_GetMapGroupRestriction(Handle plugin, int numParams)
 	char[] map = new char[len+1];
 	GetNativeString(1, map, len+1);
 
-	int mode = ModeVotingEnabled() ? FindRotationMapMode(map) : -1;
+	int mode = ModeVotingEnabled() && !NominatedFirstEnabled() ? FindRotationMapMode(map) : -1;
 
 	// Nomination votes: nominating a map that is already nominated adds a vote, not a map of the group
 	if (g_bNominationVotes && GetNominationVotes(map) > 0)

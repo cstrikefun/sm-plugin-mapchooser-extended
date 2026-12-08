@@ -140,10 +140,19 @@ enum struct MultimodVoteGroup
 {
 	char name[MODE_NAME_LENGTH];
 	int minPlayers;
+	int weight;
+	bool guaranteed;
 }
 
 ConVar g_Cvar_ModeVote;
 ConVar g_Cvar_ModeCatalog;
+ConVar g_Cvar_ModeMapConfigs;
+ConVar g_Cvar_ModeChoices;
+ConVar g_Cvar_NominatedFirst;
+ConVar g_Cvar_NominationSlots;
+ConVar g_Cvar_AlternativeMaps;
+ConVar g_Cvar_AlternativeScope;
+ConVar g_Cvar_ModeMaps;
 ArrayList g_MapTypes;
 ArrayList g_VoteGroups;
 StringMap g_ModeRotation;

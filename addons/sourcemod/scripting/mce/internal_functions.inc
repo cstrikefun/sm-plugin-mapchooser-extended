@@ -26,7 +26,9 @@ NominateResult InternalNominateMap(char[] map, bool force, int owner)
 	}
 
 	/* Map already in the vote - With nomination votes (mce_nomination_votes), another player nominating it adds their vote */
-	if (g_NominateList.FindString(map) != -1 && (!g_bNominationVotes || FindNomination(map, owner) != -1))
+	bool adaptive = mode > 0 && NominatedFirstEnabled();
+	bool alreadyNominated = adaptive ? GetNominationVotes(map) > 0 : g_NominateList.FindString(map) != -1;
+	if (alreadyNominated && (!g_bNominationVotes || FindNomination(map, owner) != -1))
 	{
 		return Nominate_AlreadyInVote;
 	}
@@ -38,8 +40,8 @@ NominateResult InternalNominateMap(char[] map, bool force, int owner)
 	{
 		char oldmap[PLATFORM_MAX_PATH];
 		g_NominateList.GetString(index, oldmap, PLATFORM_MAX_PATH);
-		if (!force && !g_bNominationVotes && mode > 0 && FindRotationMapMode(oldmap) != mode &&
-			GetNominateCount(mode) >= GetVoteSize(0))
+		if (!adaptive && !force && !g_bNominationVotes && mode > 0 && FindRotationMapMode(oldmap) != mode &&
+			GetNominateCount(mode) >= GetVoteSize(0, mode))
 		{
 			return Nominate_VoteFull;
 		}
@@ -48,22 +50,25 @@ NominateResult InternalNominateMap(char[] map, bool force, int owner)
 
 		strcopy(g_sNominations[owner], sizeof(g_sNominations[]), map);
 		g_NominateList.SetString(index, map);
-		if (force && !g_bNominationVotes && mode > 0 && FindRotationMapMode(oldmap) != mode)
+		ForgetNominationOrder(oldmap);
+		RememberNominationOrder(map);
+		if (!adaptive && force && !g_bNominationVotes && mode > 0 && FindRotationMapMode(oldmap) != mode)
 			TrimNominations(mode, index);
 		AlphabeticSortMapLists(g_NominateList, g_NominateOwners);
 		return Nominate_Replaced;
 	}
 
 	/* Too many nominated maps - With nomination votes, the maps nominated by the most players are picked when the vote starts */
-	if (!force && !g_bNominationVotes && GetNominateCount(mode) >= GetVoteSize(0))
+	if (!adaptive && !force && !g_bNominationVotes && GetNominateCount(mode) >= GetVoteSize(0, mode))
 	{
 		return Nominate_VoteFull;
 	}
 
 	g_NominateList.PushString(map);
 	g_NominateOwners.Push(owner);
+	RememberNominationOrder(map);
 
-	if (!g_bNominationVotes)
+	if (!adaptive && !g_bNominationVotes)
 		TrimNominations(mode);
 
 	strcopy(g_sNominations[owner], sizeof(g_sNominations[]), map);
@@ -75,7 +80,7 @@ NominateResult InternalNominateMap(char[] map, bool force, int owner)
 void TrimNominations(int mode, int keep = -1)
 {
 	// Forced nominations may fill the reserve. Evict only from the same mode.
-	while (GetNominateCount(mode, false) > GetVoteSize(2))
+	while (GetNominateCount(mode, false) > GetVoteSize(2, mode))
 	{
 		char oldmap[PLATFORM_MAX_PATH];
 		int remove = -1;
@@ -97,8 +102,7 @@ void TrimNominations(int mode, int keep = -1)
 
 		int owner = g_NominateOwners.Get(remove);
 		Forward_OnNominationRemoved(oldmap, owner);
-		g_NominateList.Erase(remove);
-		g_NominateOwners.Erase(remove);
+		EraseNomination(remove, oldmap);
 		ClearStoredNomination(owner);
 		if (keep > remove)
 			keep--;
@@ -130,8 +134,7 @@ bool InternalRemoveNominationByMap(char[] map)
 			int owner = g_NominateOwners.Get(i);
 			Forward_OnNominationRemoved(oldmap, owner);
 
-			g_NominateList.Erase(i);
-			g_NominateOwners.Erase(i);
+			EraseNomination(i, oldmap);
 			ClearStoredNomination(owner);
 			removed = true;
 		}
@@ -151,8 +154,7 @@ bool InternalRemoveNominationByOwner(int owner)
 
 		Forward_OnNominationRemoved(oldmap, owner);
 
-		g_NominateList.Erase(index);
-		g_NominateOwners.Erase(index);
+		EraseNomination(index, oldmap);
 		ClearStoredNomination(owner);
 
 		return true;

@@ -71,6 +71,7 @@
 #include "mce/internal_functions.inc"
 #include "mce/natives.inc"
 #include "mce/menus.inc"
+#include "mce/mode_weights.inc"
 #include "mce/mode_vote.inc"
 
 public Plugin myinfo =

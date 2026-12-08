@@ -1,0 +1,93 @@
+void LoadGroupVoteSettings(KeyValues config)
+{
+	StringMap ids = new StringMap();
+	MultimodVoteGroup group;
+	for (int i = 0; i < g_VoteGroups.Length; i++)
+	{
+		g_VoteGroups.GetArray(i, group, sizeof(group));
+		group.weight = 1;
+		group.guaranteed = false;
+		g_VoteGroups.SetArray(i, group, sizeof(group));
+		ids.SetValue(group.name, i);
+	}
+
+	config.Rewind();
+	int guarantees;
+	if (config.JumpToKey("_vote_groups") && config.GotoFirstSubKey())
+	{
+		do
+		{
+			char name[PLATFORM_MAX_PATH];
+			config.GetSectionName(name, sizeof(name));
+			int id;
+			if (!ids.GetValue(name, id))
+			{
+				LogError("[MCE] Unknown or duplicate group in _vote_groups: %s", name);
+				continue;
+			}
+			ids.Remove(name);
+			g_VoteGroups.GetArray(id, group, sizeof(group));
+
+			char value[64];
+			config.GetString("weight", value, sizeof(value), "1");
+			TrimString(value);
+			int weight;
+			if (!value[0] || strlen(value) > 4 || StringToIntEx(value, weight) != strlen(value) || weight < 0 || weight > 1000)
+				LogError("[MCE] Invalid weight for %s (expected 0..1000); using 1.", name);
+			else
+				group.weight = weight;
+
+			group.guaranteed = config.GetNum("always") == 1;
+			if (group.guaranteed)
+				guarantees++;
+			g_VoteGroups.SetArray(id, group, sizeof(group));
+		}
+		while (config.GotoNextKey());
+	}
+	delete ids;
+	if (guarantees > g_Cvar_ModeChoices.IntValue)
+		LogError("[MCE] %d guaranteed groups exceed mce_mode_choices %d; eligible guarantees take slots in catalog order.", guarantees, g_Cvar_ModeChoices.IntValue);
+}
+
+ArrayList SelectModeBallot(ArrayList eligible, int limit)
+{
+	ArrayList selected = new ArrayList();
+	ArrayList candidates = new ArrayList();
+	MultimodVoteGroup group;
+	for (int i = 0; i < eligible.Length; i++)
+	{
+		int mode = eligible.Get(i);
+		g_VoteGroups.GetArray(mode - 1, group, sizeof(group));
+		if (group.guaranteed)
+		{
+			if (selected.Length < limit)
+				selected.Push(mode);
+		}
+		else if (group.weight > 0)
+			candidates.Push(mode);
+	}
+
+	while (selected.Length < limit && candidates.Length > limit - selected.Length)
+	{
+		// Draw by group weight. Remove each winner so it cannot appear twice.
+		int winner;
+		float total;
+		for (int i = 0; i < candidates.Length; i++)
+		{
+			g_VoteGroups.GetArray(candidates.Get(i) - 1, group, sizeof(group));
+			total += float(group.weight);
+			if (i == 0 || GetURandomFloat() * total < float(group.weight))
+				winner = i;
+		}
+		selected.Push(candidates.Get(winner));
+		candidates.Erase(winner);
+	}
+	if (candidates.Length <= limit - selected.Length)
+	{
+		for (int i = 0; i < candidates.Length; i++)
+			selected.Push(candidates.Get(i));
+	}
+	delete candidates;
+	selected.Sort(Sort_Ascending, Sort_Integer);
+	return selected;
+}
