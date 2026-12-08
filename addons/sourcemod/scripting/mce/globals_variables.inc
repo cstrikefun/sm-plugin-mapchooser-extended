@@ -150,6 +150,7 @@ ConVar g_Cvar_ModeMapConfigs;
 ConVar g_Cvar_ModeChoices;
 ConVar g_Cvar_NominatedFirst;
 ConVar g_Cvar_NominationSlots;
+ConVar g_Cvar_NominationBallotSize;
 ConVar g_Cvar_AlternativeMaps;
 ConVar g_Cvar_AlternativeScope;
 ConVar g_Cvar_ModeMaps;

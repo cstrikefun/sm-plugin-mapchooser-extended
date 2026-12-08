@@ -132,6 +132,19 @@ void AttemptAdminRemoveMap(int client, const char[] filter = "")
 
 }
 
+bool AppendNominationMapTier(const char[] map, int client, char[] display, int maxlen)
+{
+	if (client <= 0 || g_bHideMapsTiers[client])
+		return false;
+
+	char tierName[32];
+	if (!GetMapTierName(map, tierName, sizeof(tierName)))
+		return false;
+
+	Format(display, maxlen, "%s [%s]", display, tierName);
+	return true;
+}
+
 bool PopulateNominateListMenu(Menu menu, int client, const char[] filter = "")
 {
 	int arraySize = ByteCountToCells(PLATFORM_MAX_PATH);
@@ -165,6 +178,7 @@ bool PopulateNominateListMenu(Menu menu, int client, const char[] filter = "")
 		{
 			MCE_GetMapDescription(map, description, sizeof(description));
 			MCE_GetMapDisplayName(map, display, sizeof(display));
+			AppendNominationMapTier(map, client, display, sizeof(display));
 
 			if (description[0] != '\0')
 				Format(display, sizeof(display), "%s | %s", display, description);
@@ -174,13 +188,6 @@ bool PopulateNominateListMenu(Menu menu, int client, const char[] filter = "")
 			if (FormatMapRestrictionBadgesDetailed(map, client, badgeBuffer, sizeof(badgeBuffer), true))
 			{
 				Format(display, sizeof(display), "%s %s", display, badgeBuffer);
-			}
-
-			if (client > 0 && !g_bHideMapsTiers[client])
-			{
-				char tierName[32];
-				if (GetMapTierName(map, tierName, sizeof(tierName)))
-					Format(display, sizeof(display), "%s - [%s]", display, tierName);
 			}
 
 			if (VoteList != null)
@@ -328,6 +335,7 @@ Menu BuildMapMenu(const char[] filter, int client = -1, int mode = 0)
 		char sNominated[PLATFORM_MAX_PATH];
 		if (GetNominationByOwner(client, sNominated))
 		{
+			AppendNominationMapTier(sNominated, client, sNominated, sizeof(sNominated));
 			Format(sNominated, sizeof(sNominated), "%s (%T)\n ", sNominated, "Unnominate", client);
 			menu.AddItem("show_nominated", sNominated);
 		}
@@ -658,6 +666,7 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 
 			MCE_GetMapDescription(map, description, sizeof(description));
 			MCE_GetMapDisplayName(map, displayName, sizeof(displayName));
+			bool displayMapTier = AppendNominationMapTier(map, param1, displayName, sizeof(displayName));
 
 			if (description[0] != '\0')
 				Format(displayName, sizeof(displayName), "%s | %s", displayName, description);
@@ -702,17 +711,6 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 							return RedrawMenuItem(display);
 						}
 					}
-				}
-			}
-
-			bool displayMapTier = false;
-			if (!g_bHideMapsTiers[param1])
-			{
-				char tierName[32];
-				if (GetMapTierName(map, tierName, sizeof(tierName)))
-				{
-					Format(buffer, sizeof(buffer), "%s - [%s]", buffer, tierName);
-					displayMapTier = true;
 				}
 			}
 
@@ -772,11 +770,7 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 				hasBadges = true;
 			}
 
-			// If we have badges or custom mark, return the formatted buffer
-			if (hasBadges || hasVotes || typeName[0] || (mark && !official))
-				return RedrawMenuItem(buffer);
-
-			if (displayMapTier)
+			if (hasBadges || hasVotes || typeName[0] || (mark && !official) || displayMapTier)
 				return RedrawMenuItem(buffer);
 				
 			return 0;

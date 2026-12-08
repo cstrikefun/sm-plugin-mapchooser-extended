@@ -74,6 +74,10 @@ ArrayList BuildNominatedMapBallot()
 	StringMap groups = new StringMap();
 	g_AdaptiveVoteNominations = new StringMap();
 	int slots = g_Cvar_NominationSlots.IntValue;
+	int alternatives = g_Cvar_AlternativeMaps.IntValue;
+	int ballotSize = g_Cvar_NominationBallotSize.IntValue;
+	if (alternatives < 0 && slots > ballotSize)
+		slots = ballotSize;
 	for (int i = 0; i < ranked.Length && i < slots; i++)
 	{
 		RankedNomination entry;
@@ -84,7 +88,10 @@ ArrayList BuildNominatedMapBallot()
 		CountMapInGroups(entry.map, groups);
 	}
 
-	AddRandomAlternatives(ballot, pool, nominatedModes, chosenModes, groups);
+	if (alternatives < 0)
+		alternatives = ballotSize - ballot.Length;
+	if (alternatives > 0)
+		AddRandomAlternatives(ballot, pool, nominatedModes, chosenModes, groups, alternatives);
 	delete groups;
 	delete chosenModes;
 	delete nominatedModes;
@@ -93,12 +100,11 @@ ArrayList BuildNominatedMapBallot()
 	return ballot;
 }
 
-void AddRandomAlternatives(ArrayList ballot, ArrayList pool, ArrayList nominatedModes, ArrayList chosenModes, StringMap groups)
+void AddRandomAlternatives(ArrayList ballot, ArrayList pool, ArrayList nominatedModes, ArrayList chosenModes, StringMap groups, int slots)
 {
 	ArrayList alternativeModes = new ArrayList();
 	bool scoped = g_Cvar_AlternativeScope.IntValue == 1;
 	bool restricted = InternalAreRestrictionsActive();
-	int slots = g_Cvar_AlternativeMaps.IntValue;
 	char map[PLATFORM_MAX_PATH];
 	for (int slot = 0; slot < slots; slot++)
 	{
