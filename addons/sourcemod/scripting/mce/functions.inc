@@ -339,7 +339,7 @@ stock int GetNominateCount(int mode = -1, bool applyReserve = true)
 		if (mode >= 0)
 		{
 			g_NominateList.GetString(i, map, sizeof(map));
-			if (FindCatalogMapMode(map) != mode)
+			if (FindRotationMapMode(map) != mode)
 				continue;
 		}
 
@@ -778,7 +778,7 @@ void SetNominationsLocked(bool lock)
 #endif
 }
 
-// mode == 0: classic rotation. mode == -1: any catalog mode. mode > 0: only that mode.
+// mode == 0: classic rotation. mode == -1: any vote group. mode > 0: only that group.
 ArrayList BuildVoteMapPool(int mode = 0)
 {
 	static char map[PLATFORM_MAX_PATH];
@@ -817,12 +817,12 @@ ArrayList BuildVoteMapPool(int mode = 0)
 
 	if (mode != 0)
 	{
+		int players = GetClientCountEx(false);
 		StringMap seen = new StringMap();
 		for (int i = tempMaps.Length - 1; i >= 0; i--)
 		{
 			tempMaps.GetString(i, map, sizeof(map));
-			int mapMode = FindCatalogMapMode(map);
-			if (mapMode <= 0 || (mode > 0 && mapMode != mode) || !IsMapValidEx(map))
+			if (!MapMeetsVoteGroup(map, mode, players) || !IsMapValidEx(map))
 			{
 				tempMaps.Erase(i);
 				continue;

@@ -140,7 +140,8 @@ public Action Command_Addmap(int client, int args)
 
 	if (result == Nominate_InvalidMap)
 	{
-		CReplyToCommand(client, "{green}[NE]{default} %t", "Map was not found", mapname);
+		if (CheckNominationMode(client, mapname))
+			CReplyToCommand(client, "{green}[NE]{default} %t", "Map was not found", mapname);
 		return Plugin_Handled;
 	}
 

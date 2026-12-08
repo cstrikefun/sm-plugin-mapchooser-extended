@@ -333,15 +333,16 @@ Menu BuildMapMenu(const char[] filter, int client = -1, int mode = 0)
 		}
 	}
 
-	// When restrictions are not active nothing is unavailable, so every map stays visible.
-	bool bHideUnavailable = bCached && !g_bShowUnavailableMaps[client] && AreRestrictionsActive();
+	bool hideUnavailable = bCached && !g_bShowUnavailableMaps[client];
+	bool bHideUnavailable = hideUnavailable && AreRestrictionsActive();
 
 	// The pool is sorted and its display names are resolved once, not on every menu build
 	UpdateSortedMapList();
 
 	char display[PLATFORM_MAX_PATH];
 	bool grouped = UseNominationModes();
-	char modeName[96];
+	int players = grouped && hideUnavailable ? NominationHumanCount() : 0;
+	char modeName[96], typeName[96];
 	for (int i = 0; i < g_SortedMapList.Length; i++)
 	{
 		g_SortedMapList.GetString(i, map, sizeof(map));
@@ -349,6 +350,8 @@ Menu BuildMapMenu(const char[] filter, int client = -1, int mode = 0)
 		{
 			int mapMode = MCE_GetMapMode(map, modeName, sizeof(modeName));
 			if (!mapMode || (mode && mode != mapMode))
+				continue;
+			if (hideUnavailable && players < NominationMapMinimum(map, mapMode, typeName, sizeof(typeName)))
 				continue;
 		}
 
@@ -599,6 +602,14 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 			if (IsSettingsMenuItem(map))
 				return ITEMDRAW_DEFAULT;
 
+			if (UseNominationModes())
+			{
+				char name[96];
+				int mode = MCE_GetMapMode(map, name, sizeof(name));
+				if (mode && NominationMapMinimum(map, mode, name, sizeof(name)) > NominationHumanCount())
+					return ITEMDRAW_DISABLED;
+			}
+
 			int status;
 			if (g_mapTrie.GetValue(map, status))
 			{
@@ -641,8 +652,7 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 			int mark = g_Cvar_MarkCustomMaps.IntValue;
 			bool official;
 
-			static char buffer[100];
-			static char display[150];
+			char buffer[256], display[320];
 			static char displayName[PLATFORM_MAX_PATH];
 			static char description[PLATFORM_MAX_PATH];
 
@@ -672,6 +682,28 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 			}
 			else
 				strcopy(buffer, sizeof(buffer), displayName);
+
+			char typeName[96];
+			if (UseNominationModes())
+			{
+				char groupName[96];
+				int mode = MCE_GetMapMode(map, groupName, sizeof(groupName));
+				if (mode)
+				{
+					int minimum = NominationMapMinimum(map, mode, typeName, sizeof(typeName));
+					if (typeName[0])
+						Format(buffer, sizeof(buffer), "%s · %s", typeName, buffer);
+					if (minimum > 0)
+					{
+						int players = NominationHumanCount();
+						if (players < minimum)
+						{
+							FormatEx(display, sizeof(display), "%T", "Mode Needs Players", param1, buffer, players, minimum);
+							return RedrawMenuItem(display);
+						}
+					}
+				}
+			}
 
 			bool displayMapTier = false;
 			if (!g_bHideMapsTiers[param1])
@@ -741,7 +773,7 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 			}
 
 			// If we have badges or custom mark, return the formatted buffer
-			if (hasBadges || hasVotes || (mark && !official))
+			if (hasBadges || hasVotes || typeName[0] || (mark && !official))
 				return RedrawMenuItem(buffer);
 
 			if (displayMapTier)
@@ -781,7 +813,8 @@ public int Handler_AdminMapSelectMenu(Menu menu, MenuAction action, int param1, 
 
 			if (result == Nominate_InvalidMap)
 			{
-				CPrintToChat(param1, "{green}[NE]{default} %t", "Map was not found", map);
+				if (CheckNominationMode(param1, map))
+					CPrintToChat(param1, "{green}[NE]{default} %t", "Map was not found", map);
 				return 0;
 			}
 

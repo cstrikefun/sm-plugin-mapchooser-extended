@@ -87,6 +87,7 @@ public APLRes AskPluginLoad2(Handle hThis, bool bLate, char[] err, int iErrLen)
 	MarkNativeAsOptional("MCE_ModeVoteActive");
 	MarkNativeAsOptional("MCE_GetMapMode");
 	MarkNativeAsOptional("MCE_GetModeMinPlayers");
+	MarkNativeAsOptional("MCE_GetMapVoteDetails");
 	RegPluginLibrary("nominations");
 
 	// Initializes all main natives and forwards.

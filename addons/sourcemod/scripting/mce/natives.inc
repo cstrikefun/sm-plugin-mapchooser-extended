@@ -56,6 +56,7 @@ stock void API_NativesInit()
 	CreateNative("MCE_GetMapDisplayName", Native_GetMapDisplayName);
 	CreateNative("MCE_GetMapMode", Native_GetMapMode);
 	CreateNative("MCE_GetModeMinPlayers", Native_GetModeMinPlayers);
+	CreateNative("MCE_GetMapVoteDetails", Native_GetMapVoteDetails);
 	CreateNative("MCE_ModeVoteActive", Native_ModeVoteActive);
 	CreateNative("GetMapTier", Native_GetMapTier);
 	CreateNative("GetMapTierName", Native_GetMapTierName);
@@ -238,7 +239,7 @@ public int Native_GetMapMode(Handle plugin, int numParams)
 	if (ModeVotingEnabled())
 	{
 		GetNativeString(1, map, sizeof(map));
-		mode = FindMapInModeIndex(g_ModeRotation, map);
+		mode = FindRotationMapMode(map);
 		if (mode > 0)
 			GetModeName(mode, display, sizeof(display));
 	}
@@ -252,6 +253,22 @@ public int Native_GetMapMode(Handle plugin, int numParams)
 public int Native_GetModeMinPlayers(Handle plugin, int numParams)
 {
 	return ModeVotingEnabled() ? GetModeMinPlayers(GetNativeCell(1)) : 0;
+}
+
+public int Native_GetMapVoteDetails(Handle plugin, int numParams)
+{
+	char map[PLATFORM_MAX_PATH], typeName[MODE_NAME_LENGTH];
+	int minimum = -1;
+	if (ModeVotingEnabled())
+	{
+		GetNativeString(1, map, sizeof(map));
+		minimum = GetMapVoteDetails(map, typeName, sizeof(typeName));
+	}
+
+	int maxlen = GetNativeCell(3);
+	if (maxlen > 0)
+		SetNativeString(2, typeName, maxlen, true);
+	return minimum;
 }
 
 public int Native_ExcludeMap(Handle plugin, int numParams)
@@ -449,7 +466,7 @@ public int Native_GetMapGroupRestriction(Handle plugin, int numParams)
 	char[] map = new char[len+1];
 	GetNativeString(1, map, len+1);
 
-	int mode = ModeVotingEnabled() ? FindCatalogMapMode(map) : -1;
+	int mode = ModeVotingEnabled() ? FindRotationMapMode(map) : -1;
 
 	// Nomination votes: nominating a map that is already nominated adds a vote, not a map of the group
 	if (g_bNominationVotes && GetNominationVotes(map) > 0)
@@ -474,7 +491,7 @@ public int Native_GetMapGroupRestriction(Handle plugin, int numParams)
 					continue;
 
 				g_NominateList.GetString(i, map_, PLATFORM_MAX_PATH);
-				if (mode >= 0 && FindCatalogMapMode(map_) != mode)
+				if (mode >= 0 && FindRotationMapMode(map_) != mode)
 					continue;
 
 				int tmp = InternalGetMapGroups(map_, groups_, sizeof(groups_));
@@ -496,7 +513,7 @@ public int Native_GetMapGroupRestriction(Handle plugin, int numParams)
 						static int oldgroups[32];
 						int tmp = InternalGetMapGroups(oldmap, oldgroups, sizeof(oldgroups));
 						// The old map only leaves the group if nobody else nominated it
-						if ((mode < 0 || FindCatalogMapMode(oldmap) == mode) &&
+						if ((mode < 0 || FindRotationMapMode(oldmap) == mode) &&
 							FindIntInArray(oldgroups, tmp, groups[group]) != -1 && GetNominationVotes(oldmap) == 1)
 							okay = true;
 					}

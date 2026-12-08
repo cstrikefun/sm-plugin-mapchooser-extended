@@ -41,7 +41,7 @@
 
 #define MCE_V_MAJOR "1"
 #define MCE_V_MINOR "16"
-#define MCE_V_PATCH "0"
+#define MCE_V_PATCH "1"
 
 #define MCE_VERSION MCE_V_MAJOR..."."...MCE_V_MINOR..."."...MCE_V_PATCH
 
@@ -401,17 +401,23 @@ native int GetTiersCount();
 native bool MCE_CanShowMapTierInChat();
 
 /**
- * Looks up a map's mode in the enabled catalog.
+ * Looks up a map's vote group in the enabled catalog.
  *
- * @return Positive mode ID for a playable map in the current rotation, or 0 with an empty display.
+ * @return Positive group ID for a playable map in the current rotation, or 0 with an empty display.
  */
 native int MCE_GetMapMode(const char[] map, char[] display, int maxlen);
 
 /**
- * Returns the minimum number of human players for an ID from MCE_GetMapMode.
- * Unknown IDs and disabled mode voting return 0.
+ * Returns the lowest human-player minimum among the group's playable maps in the current rotation.
+ * Unknown IDs and disabled mode voting return 0. Use MCE_GetMapVoteDetails for an individual map.
  */
 native int MCE_GetModeMinPlayers(int mode);
+
+/**
+ * Returns the human-player minimum of the map's original type, or -1 if unavailable.
+ * Writes the type label when it differs from the group name, otherwise an empty string.
+ */
+native int MCE_GetMapVoteDetails(const char[] map, char[] typeName, int maxlen);
 
 /**
  * Returns whether internal map votes use the mode stage on this rotation.

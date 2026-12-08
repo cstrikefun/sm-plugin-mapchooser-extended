@@ -127,17 +127,24 @@ char g_sExcludeMapsTime[32];
 ArrayList g_MapTiers;
 
 #define MODE_VOTE_CONFIG "configs/mapchooser_extended/multimod_modes.cfg"
-#define MODE_NAME_LENGTH 96
+#define MODE_NAME_LENGTH 97
 
-enum struct MultimodMode
+enum struct MultimodMapType
+{
+	char name[MODE_NAME_LENGTH];
+	int minPlayers;
+	int voteGroup;
+}
+
+enum struct MultimodVoteGroup
 {
 	char name[MODE_NAME_LENGTH];
 	int minPlayers;
 }
 
 ConVar g_Cvar_ModeVote;
-StringMap g_MapModes;
-ArrayList g_MultimodModes;
+ArrayList g_MapTypes;
+ArrayList g_VoteGroups;
 StringMap g_ModeRotation;
 Handle g_ModeAdvanceTimer;
 bool g_ModeStartForwardSent;

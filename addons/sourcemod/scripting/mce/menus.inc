@@ -125,8 +125,9 @@ void NotifyNominationsRemoved()
 void StartMapVote(MapChange when, ArrayList inputlist, bool force, int mode = 0)
 {
 	bool internalVote = inputlist == null;
-	if (internalVote || !g_PendingRevoteActive)
-		g_MapBallotMode = mode;
+	if (!internalVote && g_PendingRevoteActive)
+		mode = g_MapBallotMode;
+	g_MapBallotMode = mode;
 	ArrayList voteNominations;
 	if (internalVote)
 	{
@@ -284,6 +285,7 @@ void StartMapVote(MapChange when, ArrayList inputlist, bool force, int mode = 0)
 	else // We were given a list of maps to start the vote with (or a pending revote exists)
 	{
 		int size = inputlist.Length;
+		int players = mode > 0 ? GetClientCountEx(false) : 0;
 
 		int allMapsSize = (PLATFORM_MAX_PATH * 3);
 		char[] allMapsBuffer = new char[allMapsSize];
@@ -294,6 +296,9 @@ void StartMapVote(MapChange when, ArrayList inputlist, bool force, int mode = 0)
 
 			if (IsMapValidEx(map))
 			{
+				if (mode > 0 && !MapMeetsVoteGroup(map, mode, players))
+					continue;
+
 				Format(allMapsBuffer, allMapsSize, "%s\n- %s", allMapsBuffer, map);
 				AddMapItem(map);
 			}
@@ -685,7 +690,7 @@ public int Handler_MapVoteMenu(Menu menu, MenuAction action, int param1, int par
 		case MenuAction_DisplayItem:
 		{
 			char map[PLATFORM_MAX_PATH];
-			char buffer[255];
+			char buffer[PLATFORM_MAX_PATH + MODE_NAME_LENGTH];
 
 			menu.GetItem(param2, map, PLATFORM_MAX_PATH, _, _, _, param1);
 
@@ -710,6 +715,14 @@ public int Handler_MapVoteMenu(Menu menu, MenuAction action, int param1, int par
 					// Use the formatted display as-is
 					strcopy(buffer, sizeof(buffer), formattedDisplay);
 				}
+			}
+
+			if (g_MapBallotMode > 0 && buffer[0])
+			{
+				char typeName[MODE_NAME_LENGTH];
+				GetMapVoteDetails(map, typeName, sizeof(typeName));
+				if (typeName[0])
+					Format(buffer, sizeof(buffer), "[%s] %s", typeName, buffer);
 			}
 
 			char mapDisplay[32];

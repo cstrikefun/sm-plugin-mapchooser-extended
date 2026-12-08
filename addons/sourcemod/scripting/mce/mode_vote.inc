@@ -1,7 +1,7 @@
 void LoadMultimodModes()
 {
-	delete g_MapModes;
-	delete g_MultimodModes;
+	delete g_MapTypes;
+	delete g_VoteGroups;
 	delete g_ModeRotation;
 
 	char path[PLATFORM_MAX_PATH];
@@ -19,21 +19,47 @@ void LoadMultimodModes()
 		return;
 	}
 
-	g_MapModes = new StringMap();
-	g_MultimodModes = new ArrayList(sizeof(MultimodMode));
+	StringMap catalog = new StringMap();
+	StringMap namedGroups = new StringMap();
+	g_MapTypes = new ArrayList(sizeof(MultimodMapType));
+	g_VoteGroups = new ArrayList(sizeof(MultimodVoteGroup));
 
 	do
 	{
-		MultimodMode mode;
-		config.GetString("name", mode.name, sizeof(mode.name));
-		TrimString(mode.name);
-		mode.minPlayers = config.GetNum("min_players");
-		if (mode.minPlayers < 0)
-			mode.minPlayers = 0;
-		if (!mode.name[0] || !config.JumpToKey("maps"))
+		MultimodMapType type;
+		config.GetString("name", type.name, sizeof(type.name));
+		TrimString(type.name);
+		type.minPlayers = config.GetNum("min_players");
+		if (type.minPlayers < 0)
+			type.minPlayers = 0;
+
+		char groupName[PLATFORM_MAX_PATH];
+		config.GetString("vote_group", groupName, sizeof(groupName));
+		TrimString(groupName);
+		if (strlen(groupName) >= MODE_NAME_LENGTH)
+		{
+			LogError("[MCE] Map type %s has a vote_group longer than %d bytes.", type.name, MODE_NAME_LENGTH - 1);
+			continue;
+		}
+
+		if (!type.name[0] || !config.JumpToKey("maps"))
 			continue;
 
-		int modeId = g_MultimodModes.PushArray(mode, sizeof(mode)) + 1;
+		if (!groupName[0] || !namedGroups.GetValue(groupName, type.voteGroup))
+		{
+			MultimodVoteGroup group;
+			// A group without active maps does not contribute a player minimum.
+			group.minPlayers = -1;
+			if (groupName[0])
+				strcopy(group.name, sizeof(group.name), groupName);
+			else
+				strcopy(group.name, sizeof(group.name), type.name);
+			type.voteGroup = g_VoteGroups.PushArray(group, sizeof(group)) + 1;
+			if (groupName[0])
+				namedGroups.SetValue(groupName, type.voteGroup);
+		}
+
+		int typeId = g_MapTypes.PushArray(type, sizeof(type)) + 1;
 		if (config.GotoFirstSubKey(false))
 		{
 			do
@@ -44,8 +70,8 @@ void LoadMultimodModes()
 					continue;
 
 				StringToLowerCase(map);
-				if (!g_MapModes.SetValue(map, modeId, false))
-					LogError("[MCE] Map %s belongs to more than one mode; using its first entry.", map);
+				if (!catalog.SetValue(map, typeId, false))
+					LogError("[MCE] Map %s belongs to more than one type; using its first entry.", map);
 			}
 			while (config.GotoNextKey(false));
 			config.GoBack();
@@ -54,24 +80,36 @@ void LoadMultimodModes()
 	}
 	while (config.GotoNextKey());
 	delete config;
+	delete namedGroups;
 
 	g_ModeRotation = new StringMap();
 	int unclassified, missing;
-	char map[PLATFORM_MAX_PATH];
+	char map[PLATFORM_MAX_PATH], key[PLATFORM_MAX_PATH];
 	for (int i = 0; i < g_MapList.Length; i++)
 	{
 		g_MapList.GetString(i, map, sizeof(map));
-		int mode = FindCatalogMapMode(map);
-		if (mode <= 0)
+		strcopy(key, sizeof(key), map);
+		StringToLowerCase(key);
+		int typeId;
+		if (!catalog.GetValue(key, typeId))
 			unclassified++;
 		else if (!IsMapValidEx(map))
 			missing++;
 		else
 		{
-			StringToLowerCase(map);
-			g_ModeRotation.SetValue(map, mode);
+			g_ModeRotation.SetValue(key, typeId);
+			MultimodMapType type;
+			g_MapTypes.GetArray(typeId - 1, type, sizeof(type));
+			MultimodVoteGroup group;
+			g_VoteGroups.GetArray(type.voteGroup - 1, group, sizeof(group));
+			if (group.minPlayers < 0 || type.minPlayers < group.minPlayers)
+			{
+				group.minPlayers = type.minPlayers;
+				g_VoteGroups.SetArray(type.voteGroup - 1, group, sizeof(group));
+			}
 		}
 	}
+	delete catalog;
 
 	if (g_Cvar_ModeVote.BoolValue && (g_ModeRotation.Size || missing))
 	{
@@ -87,37 +125,65 @@ bool ModeVotingEnabled()
 	return g_Cvar_ModeVote != null && g_Cvar_ModeVote.BoolValue && g_ModeRotation != null && g_ModeRotation.Size > 0;
 }
 
-int FindCatalogMapMode(const char[] map)
+bool GetRotationMapType(const char[] map, MultimodMapType type)
 {
-	return FindMapInModeIndex(g_MapModes, map);
-}
+	if (g_ModeRotation == null)
+		return false;
 
-int FindMapInModeIndex(StringMap index, const char[] map)
-{
 	char key[PLATFORM_MAX_PATH];
 	strcopy(key, sizeof(key), map);
 	StringToLowerCase(key);
 
-	int mode;
-	index.GetValue(key, mode);
-	return mode;
+	int typeId;
+	if (!g_ModeRotation.GetValue(key, typeId))
+		return false;
+
+	g_MapTypes.GetArray(typeId - 1, type, sizeof(type));
+	return true;
+}
+
+int FindRotationMapMode(const char[] map)
+{
+	MultimodMapType type;
+	return GetRotationMapType(map, type) ? type.voteGroup : 0;
+}
+
+bool MapMeetsVoteGroup(const char[] map, int mode, int players)
+{
+	MultimodMapType type;
+	return GetRotationMapType(map, type) && (mode < 0 || type.voteGroup == mode) && players >= type.minPlayers;
 }
 
 int GetModeMinPlayers(int mode)
 {
-	MultimodMode info;
-	if (mode <= 0 || g_MultimodModes == null || mode > g_MultimodModes.Length)
+	if (mode <= 0 || g_VoteGroups == null || mode > g_VoteGroups.Length)
 		return 0;
 
-	g_MultimodModes.GetArray(mode - 1, info, sizeof(info));
-	return info.minPlayers;
+	MultimodVoteGroup group;
+	g_VoteGroups.GetArray(mode - 1, group, sizeof(group));
+	return group.minPlayers >= 0 ? group.minPlayers : 0;
 }
 
 void GetModeName(int mode, char[] name, int maxlen)
 {
-	MultimodMode info;
-	g_MultimodModes.GetArray(mode - 1, info, sizeof(info));
-	strcopy(name, maxlen, info.name);
+	MultimodVoteGroup group;
+	g_VoteGroups.GetArray(mode - 1, group, sizeof(group));
+	strcopy(name, maxlen, group.name);
+}
+
+int GetMapVoteDetails(const char[] map, char[] typeName, int maxlen)
+{
+	typeName[0] = '\0';
+	MultimodMapType type;
+	if (!GetRotationMapType(map, type))
+		return -1;
+
+	char groupName[MODE_NAME_LENGTH];
+	GetModeName(type.voteGroup, groupName, sizeof(groupName));
+	if (strcmp(type.name, groupName) != 0)
+		strcopy(typeName, maxlen, type.name);
+
+	return type.minPlayers;
 }
 
 StringMap IndexVoteMaps(ArrayList maps)
@@ -139,7 +205,6 @@ ArrayList GetEligibleVoteModes()
 	ArrayList maps = BuildVoteMapPool(-1);
 	StringMap nominatePool = IndexVoteMaps(maps);
 
-	int players = GetClientCountEx(false);
 	bool restricted = InternalAreRestrictionsActive();
 	StringMap emptyGroups = new StringMap();
 	char map[PLATFORM_MAX_PATH];
@@ -147,8 +212,8 @@ ArrayList GetEligibleVoteModes()
 	for (int i = 0; i < maps.Length; i++)
 	{
 		maps.GetString(i, map, sizeof(map));
-		int mode = FindCatalogMapMode(map);
-		if (modes.FindValue(mode) == -1 && players >= GetModeMinPlayers(mode) &&
+		int mode = FindRotationMapMode(map);
+		if (modes.FindValue(mode) == -1 &&
 			(!restricted || CanMapFillVote(map, emptyGroups)))
 		{
 			modes.Push(mode);
@@ -159,8 +224,8 @@ ArrayList GetEligibleVoteModes()
 	for (int i = 0; i < g_NominateList.Length; i++)
 	{
 		g_NominateList.GetString(i, map, sizeof(map));
-		int mode = FindCatalogMapMode(map);
-		if (mode <= 0 || players < GetModeMinPlayers(mode) || modes.FindValue(mode) != -1)
+		int mode = FindRotationMapMode(map);
+		if (mode <= 0 || modes.FindValue(mode) != -1)
 			continue;
 
 		StringToLowerCase(map);

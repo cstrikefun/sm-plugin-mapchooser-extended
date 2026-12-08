@@ -1,5 +1,13 @@
 int g_NominationMenuMode[MAXPLAYERS + 1];
 
+enum struct NominationModeRow
+{
+	int mode;
+	int minimum;
+	int maps;
+	char representative[PLATFORM_MAX_PATH];
+}
+
 bool UseNominationModes()
 {
 	return GetFeatureStatus(FeatureType_Native, "MCE_ModeVoteActive") == FeatureStatus_Available && MCE_ModeVoteActive();
@@ -16,6 +24,15 @@ int NominationHumanCount()
 	return count;
 }
 
+int NominationMapMinimum(const char[] map, int mode, char[] typeName, int length)
+{
+	if (GetFeatureStatus(FeatureType_Native, "MCE_GetMapVoteDetails") == FeatureStatus_Available)
+		return MCE_GetMapVoteDetails(map, typeName, length);
+
+	typeName[0] = '\0';
+	return MCE_GetModeMinPlayers(mode);
+}
+
 bool CheckNominationMode(int client, const char[] map)
 {
 	if (!UseNominationModes())
@@ -29,11 +46,12 @@ bool CheckNominationMode(int client, const char[] map)
 		return false;
 	}
 
-	int minimum = MCE_GetModeMinPlayers(mode);
+	char typeName[96];
+	int minimum = NominationMapMinimum(map, mode, typeName, sizeof(typeName));
 	int players = NominationHumanCount();
 	if (players < minimum)
 	{
-		CReplyToCommand(client, "{green}[NE]{default} %t", "Mode Needs Players", name, players, minimum);
+		CReplyToCommand(client, "{green}[NE]{default} %t", "Mode Needs Players", typeName[0] ? typeName : name, players, minimum);
 		return false;
 	}
 	return true;
@@ -53,41 +71,52 @@ void DisplayNominationModes(int client)
 	Menu menu = new Menu(Handler_NominationModes);
 	menu.SetTitle("%T", "Nomination Mode Menu", client);
 
-	ArrayList modes = new ArrayList();
-	ArrayList representatives = new ArrayList(ByteCountToCells(PLATFORM_MAX_PATH));
-	ArrayList counts = new ArrayList();
-	char map[PLATFORM_MAX_PATH], name[96], label[160];
+	ArrayList rows = new ArrayList(sizeof(NominationModeRow));
+	char map[PLATFORM_MAX_PATH], name[96], typeName[96], label[160];
+	int players = NominationHumanCount();
 	for (int i = 0; i < g_MapList.Length; i++)
 	{
 		g_MapList.GetString(i, map, sizeof(map));
 		int mode = MCE_GetMapMode(map, name, sizeof(name));
 		if (!mode)
 			continue;
-		int row = modes.FindValue(mode);
-		if (row == -1)
+		int minimum = NominationMapMinimum(map, mode, typeName, sizeof(typeName));
+		int index = rows.FindValue(mode);
+		NominationModeRow row;
+		if (index == -1)
 		{
-			modes.Push(mode);
-			representatives.PushString(map);
-			counts.Push(1);
+			row.mode = mode;
+			row.minimum = minimum;
+			strcopy(row.representative, sizeof(row.representative), map);
+			index = rows.PushArray(row);
 		}
 		else
-			counts.Set(row, counts.Get(row) + 1);
+		{
+			rows.GetArray(index, row);
+			if (minimum < row.minimum)
+			{
+				row.minimum = minimum;
+				strcopy(row.representative, sizeof(row.representative), map);
+			}
+		}
+		if (players >= minimum)
+			row.maps++;
+		rows.SetArray(index, row);
 	}
 
-	int players = NominationHumanCount();
-	for (int i = 0; i < modes.Length; i++)
+	rows.Sort(Sort_Ascending, Sort_Integer);
+	for (int i = 0; i < rows.Length; i++)
 	{
-		representatives.GetString(i, map, sizeof(map));
-		int minimum = MCE_GetModeMinPlayers(MCE_GetMapMode(map, name, sizeof(name)));
-		if (minimum > players)
-			FormatEx(label, sizeof(label), "%T", "Mode Needs Players", client, name, players, minimum);
+		NominationModeRow row;
+		rows.GetArray(i, row);
+		MCE_GetMapMode(row.representative, name, sizeof(name));
+		if (!row.maps)
+			FormatEx(label, sizeof(label), "%T", "Mode Needs Players", client, name, players, row.minimum);
 		else
-			FormatEx(label, sizeof(label), "%T", "Mode Map Count", client, name, counts.Get(i));
-		menu.AddItem(map, label, minimum > players ? ITEMDRAW_DISABLED : ITEMDRAW_DEFAULT);
+			FormatEx(label, sizeof(label), "%T", "Mode Map Count", client, name, row.maps);
+		menu.AddItem(row.representative, label, row.maps ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 	}
-	delete modes;
-	delete representatives;
-	delete counts;
+	delete rows;
 	if (!menu.ItemCount)
 	{
 		delete menu;

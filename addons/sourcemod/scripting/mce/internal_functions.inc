@@ -16,9 +16,14 @@ NominateResult InternalNominateMap(char[] map, bool force, int owner)
 		return Nominate_InvalidMap;
 	}
 
-	int mode = ModeVotingEnabled() ? FindMapInModeIndex(g_ModeRotation, map) : -1;
-	if (mode == 0 || (!force && mode > 0 && GetClientCountEx(false) < GetModeMinPlayers(mode)))
-		return Nominate_InvalidMap;
+	int mode = -1;
+	if (ModeVotingEnabled())
+	{
+		MultimodMapType type;
+		if (!GetRotationMapType(map, type) || GetClientCountEx(false) < type.minPlayers)
+			return Nominate_InvalidMap;
+		mode = type.voteGroup;
+	}
 
 	/* Map already in the vote - With nomination votes (mce_nomination_votes), another player nominating it adds their vote */
 	if (g_NominateList.FindString(map) != -1 && (!g_bNominationVotes || FindNomination(map, owner) != -1))
@@ -33,7 +38,7 @@ NominateResult InternalNominateMap(char[] map, bool force, int owner)
 	{
 		char oldmap[PLATFORM_MAX_PATH];
 		g_NominateList.GetString(index, oldmap, PLATFORM_MAX_PATH);
-		if (!force && !g_bNominationVotes && mode > 0 && FindCatalogMapMode(oldmap) != mode &&
+		if (!force && !g_bNominationVotes && mode > 0 && FindRotationMapMode(oldmap) != mode &&
 			GetNominateCount(mode) >= GetVoteSize(0))
 		{
 			return Nominate_VoteFull;
@@ -43,7 +48,7 @@ NominateResult InternalNominateMap(char[] map, bool force, int owner)
 
 		strcopy(g_sNominations[owner], sizeof(g_sNominations[]), map);
 		g_NominateList.SetString(index, map);
-		if (force && !g_bNominationVotes && mode > 0 && FindCatalogMapMode(oldmap) != mode)
+		if (force && !g_bNominationVotes && mode > 0 && FindRotationMapMode(oldmap) != mode)
 			TrimNominations(mode, index);
 		AlphabeticSortMapLists(g_NominateList, g_NominateOwners);
 		return Nominate_Replaced;
@@ -80,7 +85,7 @@ void TrimNominations(int mode, int keep = -1)
 				continue;
 
 			g_NominateList.GetString(i, oldmap, sizeof(oldmap));
-			if (mode < 0 || FindCatalogMapMode(oldmap) == mode)
+			if (mode < 0 || FindRotationMapMode(oldmap) == mode)
 			{
 				remove = i;
 				break;
