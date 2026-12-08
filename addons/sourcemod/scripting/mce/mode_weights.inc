@@ -2,13 +2,17 @@ void LoadGroupVoteSettings(KeyValues config)
 {
 	StringMap ids = new StringMap();
 	MultimodVoteGroup group;
+	char key[PLATFORM_MAX_PATH];
 	for (int i = 0; i < g_VoteGroups.Length; i++)
 	{
 		g_VoteGroups.GetArray(i, group, sizeof(group));
 		group.weight = 1;
 		group.guaranteed = false;
 		g_VoteGroups.SetArray(i, group, sizeof(group));
-		ids.SetValue(group.name, i);
+		// KeyValues may return section names in the casing first seen by the engine.
+		strcopy(key, sizeof(key), group.name);
+		StringToLowerCase(key);
+		ids.SetValue(key, i);
 	}
 
 	config.Rewind();
@@ -17,15 +21,15 @@ void LoadGroupVoteSettings(KeyValues config)
 	{
 		do
 		{
-			char name[PLATFORM_MAX_PATH];
-			config.GetSectionName(name, sizeof(name));
+			config.GetSectionName(key, sizeof(key));
+			StringToLowerCase(key);
 			int id;
-			if (!ids.GetValue(name, id))
+			if (!ids.GetValue(key, id))
 			{
-				LogError("[MCE] Unknown or duplicate group in _vote_groups: %s", name);
+				LogError("[MCE] Unknown or duplicate group in _vote_groups: %s", key);
 				continue;
 			}
-			ids.Remove(name);
+			ids.Remove(key);
 			g_VoteGroups.GetArray(id, group, sizeof(group));
 
 			char value[64];
@@ -33,7 +37,7 @@ void LoadGroupVoteSettings(KeyValues config)
 			TrimString(value);
 			int weight;
 			if (!value[0] || strlen(value) > 4 || StringToIntEx(value, weight) != strlen(value) || weight < 0 || weight > 1000)
-				LogError("[MCE] Invalid weight for %s (expected 0..1000); using 1.", name);
+				LogError("[MCE] Invalid weight for %s (expected 0..1000); using 1.", group.name);
 			else
 				group.weight = weight;
 

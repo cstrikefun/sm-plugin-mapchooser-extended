@@ -142,9 +142,11 @@ public Action Command_ShowConfig(int client, int args)
 		MultimodMapType type;
 		if (GetRotationMapType(map, type))
 		{
-			char groupName[MODE_NAME_LENGTH];
-			GetModeName(type.voteGroup, groupName, sizeof(groupName));
-			PrintToConsole(client, "%-15s %s", "Vote group:", groupName);
+			MultimodVoteGroup group;
+			g_VoteGroups.GetArray(type.voteGroup - 1, group, sizeof(group));
+			PrintToConsole(client, "%-15s %s", "Vote group:", group.name);
+			PrintToConsole(client, "%-15s %5d", "Group weight:", group.weight);
+			PrintToConsole(client, "%-15s %s", "Guaranteed:", group.guaranteed ? "yes" : "no");
 			PrintToConsole(client, "%-15s %s", "Map type:", type.name);
 			PrintToConsole(client, "%-15s %5d", "Type minimum:", type.minPlayers);
 		}
