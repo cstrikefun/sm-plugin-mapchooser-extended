@@ -11,18 +11,18 @@
 | Пункт меню | Карт в ротации с BSP | Показ | Доступные типы на снимке |
 |---|---:|---|---|
 | MiniGames | 52 | всегда при доступности | `minigames`, `sports`, `deathrun` |
-| MG Course | 26 | вес 4 | `mg_skill` |
-| Co-op | 6 | вес 2 | `team_adventure`, `tower_defense`, `coop` |
+| MG Course | 26 | вес 2 | `mg_skill` |
+| Co-op | 6 | вес 1 | `team_adventure`, `tower_defense`, `coop` |
 | Bhop / KZ | 17 | вес 3 | `bhop`, `kz` |
-| Surf | 25 | вес 3 | `surf_skill` |
+| Surf | 25 | вес 2 | `surf_skill` |
 | Surf RPG | 11 | вес 2 | `surf_rpg` |
 | Surf Combat | 4 | вес 2 | `surf_combat` |
-| Classic / Arena | 35 | вес 3 | `public`, `aim`, `awp`, `knife`, `grenade` |
+| Classic / Arena | 35 | вес 4 | `public`, `aim`, `awp`, `knife`, `grenade` |
 | 35HP | 4 | вес 2 | `35hp` |
 | Maniac | 1 | вес 2 | `maniac` |
 | Jail | 23 | вес 2 | `jailbreak` |
-| HNS | 9 | вес 2 | `hns` |
-| Prop Hunt | 1 | вес 2 | `prop_hunt` |
+| HNS | 9 | вес 1 | `hns` |
+| Prop Hunt | 1 | вес 1 | `prop_hunt` |
 
 Ни одна `ze_*` карта в ротацию MultiMod не входит. У сохранённых типов `zombie_escape`, `zombie_riot` и `gungame` на этом снимке ноль карт одновременно в ротации и с BSP. Если ротация изменится, каталог относит их соответственно к MiniGames, Co-op и Classic / Arena.
 

@@ -19,8 +19,8 @@ Advanced Automated Map Voting with Extensions
 "_vote_groups"
 {
     "MiniGames" { "always" "1" }
-    "MG Course" { "weight" "4" }
-    "Surf"      { "weight" "3" }
+    "MG Course" { "weight" "2" }
+    "Surf"      { "weight" "2" }
     "Maniac"    { "weight" "2" }
 }
 ```
@@ -87,7 +87,7 @@ Advanced Automated Map Voting with Extensions
 
 ### Профиль MultiMod
 
-По умолчанию `mce_mode_catalog` указывает на `configs/mapchooser_extended/multimod_modes.cfg`. У `MiniGames` гарантированное место, у `MG Course` вес 4, у `Surf`, `Bhop / KZ` и `Classic / Arena` вес 3, у остальных групп вес 2. Установленные карты входят в голосование только через разрешённую ротацию и обычные проверки доступности. [Разметка карт и источники](docs/multimod-catalog.md)
+По умолчанию `mce_mode_catalog` указывает на `configs/mapchooser_extended/multimod_modes.cfg`. У `MiniGames` гарантированное место, у `Classic / Arena` вес 4, у `Bhop / KZ` вес 3. У `Co-op`, `HNS` и `Prop Hunt` вес 1, у остальных групп вес 2. Установленные карты входят в голосование только через разрешённую ротацию и обычные проверки доступности. [Разметка карт и источники](docs/multimod-catalog.md)
 
 # Configuration
 ## mapchooser_extended.cfg
