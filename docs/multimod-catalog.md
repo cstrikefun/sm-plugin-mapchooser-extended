@@ -6,16 +6,17 @@
 
 ## Группы голосования
 
-Первый тур предлагает до десяти групп в порядке их первого появления в конфиге. Если доступные группы и служебные пункты не помещаются на один экран, меню поддерживает переход на следующую страницу. Второй тур предлагает доступные карты победившей группы.
+Первый тур предлагает до одиннадцати групп в порядке их первого появления в конфиге. Если доступные группы и служебные пункты не помещаются на один экран, меню поддерживает переход на следующую страницу. Второй тур предлагает доступные карты победившей группы.
 
 | Группа | Типы карт |
 |---|---|
-| MiniGames | `minigames`, `mg_skill`, `sports`, `deathrun`, `zombie_escape` |
+| MiniGames | `minigames`, `sports`, `deathrun`, `zombie_escape` |
+| MG Course | `mg_skill` |
 | Co-op | `team_adventure`, `tower_defense`, `coop`, `zombie_riot` |
 | Bhop / KZ | `bhop`, `kz` |
-| Skill Surf | `surf_skill` |
+| Surf | `surf_skill` |
 | Surf RPG | `surf_rpg` |
-| PvP | `public`, `aim`, `awp`, `knife`, `grenade`, `gungame`, `surf_combat` |
+| Classic / Arena | `public`, `aim`, `awp`, `knife`, `grenade`, `gungame`, `surf_combat` |
 | 35HP | `35hp` |
 | Maniac | `maniac` |
 | Jail | `jailbreak` |
