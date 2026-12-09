@@ -58,6 +58,8 @@ void LoadMultimodModes()
 	delete g_ModeRotation;
 	delete g_ModeClassifications;
 	delete g_ModeReviewMaps;
+	g_LowPopulationVoteGroup = 0;
+	g_ModeVoteMinPlayers = 0;
 
 	char configuredPath[PLATFORM_MAX_PATH], path[PLATFORM_MAX_PATH];
 	g_Cvar_ModeCatalog.GetString(configuredPath, sizeof(configuredPath));
@@ -95,7 +97,7 @@ void LoadMultimodModes()
 		char typeKey[PLATFORM_MAX_PATH];
 		config.GetSectionName(typeKey, sizeof(typeKey));
 		StringToLowerCase(typeKey);
-		if (StrEqual(typeKey, "_vote_groups") || !config.GetNum("enabled", 1))
+		if (StrEqual(typeKey, "_vote_groups") || StrEqual(typeKey, "_low_population") || !config.GetNum("enabled", 1))
 			continue;
 
 		MultimodMapType type;

@@ -156,6 +156,8 @@ ConVar g_Cvar_AlternativeScope;
 ConVar g_Cvar_ModeMaps;
 ArrayList g_MapTypes;
 ArrayList g_VoteGroups;
+int g_LowPopulationVoteGroup;
+int g_ModeVoteMinPlayers;
 StringMap g_ModeRotation;
 Handle g_ModeAdvanceTimer;
 bool g_ModeStartForwardSent;

@@ -72,9 +72,13 @@ void InitiateVote(MapChange when, ArrayList inputlist=null, bool force=false)
 		return;
 	}
 
-	if (NominatedFirstEnabled())
+	int lowPopulationGroup;
+	if (g_LowPopulationVoteGroup && GetClientCountEx(false) < g_ModeVoteMinPlayers)
+		lowPopulationGroup = g_LowPopulationVoteGroup;
+
+	if (lowPopulationGroup || NominatedFirstEnabled())
 	{
-		ArrayList ballot = BuildNominatedMapBallot();
+		ArrayList ballot = BuildNominatedMapBallot(lowPopulationGroup);
 		if (ballot != null)
 		{
 			g_RunoffCount = 0;

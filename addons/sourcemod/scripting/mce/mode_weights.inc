@@ -1,3 +1,28 @@
+void LoadLowPopulationSettings(KeyValues config, StringMap groupIndexes)
+{
+	config.Rewind();
+	if (!config.JumpToKey("_low_population"))
+		return;
+
+	int minPlayers = config.GetNum("mode_vote_min_players");
+	if (minPlayers <= 0)
+		return;
+
+	char name[PLATFORM_MAX_PATH];
+	config.GetString("vote_group", name, sizeof(name));
+	TrimString(name);
+	StringToLowerCase(name);
+	int index;
+	if (!groupIndexes.GetValue(name, index))
+	{
+		LogError("[MCE] Unknown vote_group in _low_population: %s", name);
+		return;
+	}
+
+	g_LowPopulationVoteGroup = index + 1;
+	g_ModeVoteMinPlayers = minPlayers;
+}
+
 void LoadGroupVoteSettings(KeyValues config)
 {
 	StringMap ids = new StringMap();
@@ -15,6 +40,7 @@ void LoadGroupVoteSettings(KeyValues config)
 		ids.SetValue(key, i);
 	}
 
+	LoadLowPopulationSettings(config, ids);
 	config.Rewind();
 	int guarantees;
 	if (config.JumpToKey("_vote_groups") && config.GotoFirstSubKey())

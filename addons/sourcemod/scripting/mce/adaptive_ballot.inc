@@ -29,9 +29,9 @@ public int CompareRankedNominations(int first, int second, Handle array, Handle 
 	return a.order - b.order;
 }
 
-ArrayList BuildNominatedMapBallot()
+ArrayList BuildNominatedMapBallot(int lowPopulationGroup = 0)
 {
-	if (!g_NominateList.Length)
+	if (!lowPopulationGroup && !g_NominateList.Length)
 		return null;
 
 	ArrayList pool = BuildVoteMapPool(-1);
@@ -60,7 +60,7 @@ ArrayList BuildNominatedMapBallot()
 		pool.Erase(i--);
 	}
 
-	if (!ranked.Length)
+	if (!lowPopulationGroup && !ranked.Length)
 	{
 		delete nominatedModes;
 		delete ranked;
@@ -74,7 +74,7 @@ ArrayList BuildNominatedMapBallot()
 	StringMap groups = new StringMap();
 	g_AdaptiveVoteNominations = new StringMap();
 	int slots = g_Cvar_NominationSlots.IntValue;
-	int alternatives = g_Cvar_AlternativeMaps.IntValue;
+	int alternatives = lowPopulationGroup ? -1 : g_Cvar_AlternativeMaps.IntValue;
 	int ballotSize = g_Cvar_NominationBallotSize.IntValue;
 	if (alternatives < 0 && slots > ballotSize)
 		slots = ballotSize;
@@ -91,19 +91,25 @@ ArrayList BuildNominatedMapBallot()
 	if (alternatives < 0)
 		alternatives = ballotSize - ballot.Length;
 	if (alternatives > 0)
-		AddRandomAlternatives(ballot, pool, nominatedModes, chosenModes, groups, alternatives);
+		AddRandomAlternatives(ballot, pool, nominatedModes, chosenModes, groups, alternatives, lowPopulationGroup);
 	delete groups;
 	delete chosenModes;
 	delete nominatedModes;
 	delete ranked;
 	delete pool;
+	if (!ballot.Length)
+	{
+		delete g_AdaptiveVoteNominations;
+		delete ballot;
+	}
 	return ballot;
 }
 
-void AddRandomAlternatives(ArrayList ballot, ArrayList pool, ArrayList nominatedModes, ArrayList chosenModes, StringMap groups, int slots)
+void AddRandomAlternatives(ArrayList ballot, ArrayList pool, ArrayList nominatedModes, ArrayList chosenModes,
+	StringMap groups, int slots, int lowPopulationGroup)
 {
 	ArrayList alternativeModes = new ArrayList();
-	bool scoped = g_Cvar_AlternativeScope.IntValue == 1;
+	bool scoped = !lowPopulationGroup && g_Cvar_AlternativeScope.IntValue == 1;
 	bool restricted = InternalAreRestrictionsActive();
 	char map[PLATFORM_MAX_PATH];
 	for (int slot = 0; slot < slots; slot++)
@@ -113,6 +119,8 @@ void AddRandomAlternatives(ArrayList ballot, ArrayList pool, ArrayList nominated
 		{
 			pool.GetString(i, map, sizeof(map));
 			int mode = FindRotationMapMode(map);
+			if (lowPopulationGroup && mode != lowPopulationGroup)
+				continue;
 			if (scoped && nominatedModes.FindValue(mode) == -1)
 				continue;
 			if (restricted && !CanMapFillVote(map, groups))
