@@ -15,9 +15,9 @@
 | Football | 3 | вес 3 | `football` |
 | MG Course | 26 | вес 3 | `mg_skill` |
 | Co-op | 6 | вес 2 | `team_adventure`, `tower_defense`, `coop` |
-| Bhop / KZ | 17 | вес 3 | `bhop`, `kz` |
-| Surf | 25 | вес 3 | `surf_skill` |
-| Surf RPG | 11 | вес 4 | `surf_rpg` |
+| Bhop / KZ | 17 | вес 2 | `bhop`, `kz` |
+| Surf | 25 | вес 2 | `surf_skill` |
+| Surf RPG | 11 | вес 3 | `surf_rpg` |
 | Surf Combat | 4 | вес 3 | `surf_combat` |
 | Classic / Arena | 35 | гарантия, вес 5 | `public`, `aim`, `awp`, `knife`, `grenade` |
 | 35HP | 4 | вес 4 | `35hp` |

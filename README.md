@@ -34,7 +34,7 @@ Advanced Automated Map Voting with Extensions
 {
     "Classic / Arena" { "always" "1"  "weight" "5" }
     "MiniGames"       { "weight" "3" }
-    "Surf"            { "weight" "3" }
+    "Surf"            { "weight" "2" }
     "Maniac"          { "weight" "2" }
 }
 ```
@@ -101,7 +101,7 @@ Advanced Automated Map Voting with Extensions
 
 ### Профиль MultiMod
 
-По умолчанию `mce_mode_catalog` указывает на `configs/mapchooser_extended/multimod_modes.cfg`. Порог выбора режима — 8 игроков. В выборе режимов `Classic / Arena` получает гарантированное место и вес 5. Вес 4 у 35HP и Surf RPG. Вес 3 у MiniGames, Surf Combat, DeathRun, Football, MG Course, Surf и Bhop / KZ. Вес 2 у Maniac, Co-op, HNS, Prop Hunt и Jail. Установленные карты входят в голосование только через разрешённую ротацию и обычные проверки доступности. [Разметка карт и источники](docs/multimod-catalog.md)
+По умолчанию `mce_mode_catalog` указывает на `configs/mapchooser_extended/multimod_modes.cfg`. Порог выбора режима — 8 игроков. В выборе режимов `Classic / Arena` получает гарантированное место и вес 5. Вес 4 у 35HP. Вес 3 у MiniGames, Surf Combat, DeathRun, Football, MG Course и Surf RPG. Вес 2 у Surf, Bhop / KZ, Maniac, Co-op, HNS, Prop Hunt и Jail. Установленные карты входят в голосование только через разрешённую ротацию и обычные проверки доступности. [Разметка карт и источники](docs/multimod-catalog.md)
 
 # Configuration
 ## mapchooser_extended.cfg
