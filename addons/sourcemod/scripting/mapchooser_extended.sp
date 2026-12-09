@@ -62,6 +62,7 @@
 #define ZLEADER "zleader"
 #define DYNCHANNELS "DynamicChannels"
 
+#include "admin_only_maps.inc"
 #include "mce/globals_variables.inc"
 #include "mce/cvars.inc"
 #include "mce/forwards.inc"

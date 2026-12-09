@@ -47,6 +47,7 @@
 #tryinclude <zleader>
 #define REQUIRE_PLUGIN
 
+#include "admin_only_maps.inc"
 #include "ne/cvars.inc"
 #include "ne/forwards.inc"
 #include "ne/functions.inc"

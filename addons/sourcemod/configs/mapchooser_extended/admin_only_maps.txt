@@ -1,0 +1,14 @@
+// Maps available for forced admin nominations. Keep them out of the public mapcycle.
+maniac_apartment_building_v2
+maniac_aquapark_v3
+maniac_cache_minecraft
+maniac_campaign_house_1_v6
+maniac_dreamhouse_v4
+maniac_grove_street_v3
+maniac_lego_hotel_v4
+maniac_mansion_snowy_v5
+maniac_minecraft_village_v2
+maniac_old_hotel
+maniac_secret_laboratory_v4
+maniac_turtle_house_v4
+maniac_westwood_v2

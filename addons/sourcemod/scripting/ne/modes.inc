@@ -77,6 +77,8 @@ void DisplayNominationModes(int client)
 	for (int i = 0; i < g_MapList.Length; i++)
 	{
 		g_MapList.GetString(i, map, sizeof(map));
+		if (IsAdminOnlyMap(map))
+			continue;
 		int mode = MCE_GetMapMode(map, name, sizeof(name));
 		if (!mode)
 			continue;

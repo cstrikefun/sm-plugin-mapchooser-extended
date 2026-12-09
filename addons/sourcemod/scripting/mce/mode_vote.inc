@@ -173,9 +173,17 @@ void LoadMultimodModes()
 	g_ModeReviewMaps = new ArrayList(ByteCountToCells(PLATFORM_MAX_PATH));
 	int unclassified, missing;
 	char map[PLATFORM_MAX_PATH], key[PLATFORM_MAX_PATH];
-	for (int i = 0; i < g_MapList.Length; i++)
+	ArrayList catalog = g_MapList.Clone();
+	for (int i = 0; i < g_AdminOnlyMaps.Length; i++)
 	{
-		g_MapList.GetString(i, map, sizeof(map));
+		g_AdminOnlyMaps.GetString(i, map, sizeof(map));
+		if (catalog.FindString(map) == -1)
+			catalog.PushString(map);
+	}
+
+	for (int i = 0; i < catalog.Length; i++)
+	{
+		catalog.GetString(i, map, sizeof(map));
 		strcopy(key, sizeof(key), map);
 		StringToLowerCase(key);
 		ModeClassification result;
@@ -204,6 +212,7 @@ void LoadMultimodModes()
 			}
 		}
 	}
+	delete catalog;
 	delete maps;
 	delete prefixes;
 	delete profiles;
@@ -311,7 +320,7 @@ ArrayList GetEligibleVoteModes()
 	{
 		maps.GetString(i, map, sizeof(map));
 		int mode = FindRotationMapMode(map);
-		if (modes.FindValue(mode) == -1 &&
+		if (!IsAdminOnlyMap(map) && modes.FindValue(mode) == -1 &&
 			(!restricted || CanMapFillVote(map, emptyGroups)))
 		{
 			modes.Push(mode);

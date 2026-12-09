@@ -50,6 +50,8 @@ stock void InitializeMapLists()
 
 stock void VerifyMapLists()
 {
+	LoadAdminOnlyMaps();
+
 	if (ReadMapList(g_MapList, g_mapFileSerial, "nominations", MAPLIST_FLAG_CLEARARRAY|MAPLIST_FLAG_MAPSFOLDER) == null)
 	{
 		if (g_mapFileSerial == -1)

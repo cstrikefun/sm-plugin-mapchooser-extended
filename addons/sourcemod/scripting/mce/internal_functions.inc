@@ -11,7 +11,7 @@
 
 NominateResult InternalNominateMap(char[] map, bool force, int owner)
 {
-	if (!IsMapValidEx(map))
+	if ((IsAdminOnlyMap(map) && (!force || owner)) || !IsMapValidEx(map))
 	{
 		return Nominate_InvalidMap;
 	}

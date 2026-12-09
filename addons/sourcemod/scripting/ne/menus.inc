@@ -354,6 +354,8 @@ Menu BuildMapMenu(const char[] filter, int client = -1, int mode = 0)
 	for (int i = 0; i < g_SortedMapList.Length; i++)
 	{
 		g_SortedMapList.GetString(i, map, sizeof(map));
+		if (IsAdminOnlyMap(map))
+			continue;
 		if (grouped)
 		{
 			int mapMode = MCE_GetMapMode(map, modeName, sizeof(modeName));
@@ -396,13 +398,20 @@ Menu BuildAdminMapMenu(const char[] filter)
 
 	static char map[PLATFORM_MAX_PATH];
 
-	// Add the maps from the admin map list
-	for (int i = 0; i < g_AdminMapList.Length; i++)
+	ArrayList adminMaps = g_AdminMapList.Clone();
+	for (int i = 0; i < g_AdminOnlyMaps.Length; i++)
+	{
+		g_AdminOnlyMaps.GetString(i, map, sizeof(map));
+		if (IsMapValid(map) && adminMaps.FindString(map) == -1)
+			adminMaps.PushString(map);
+	}
+
+	for (int i = 0; i < adminMaps.Length; i++)
 	{
 		char display[PLATFORM_MAX_PATH];
 		char description[PLATFORM_MAX_PATH];
 
-		g_AdminMapList.GetString(i, map, sizeof(map));
+		adminMaps.GetString(i, map, sizeof(map));
 
 		MCE_GetMapDisplayName(map, display, sizeof(display));
 		if (MCE_GetMapDescription(map, description, sizeof(description)) && description[0])
@@ -417,6 +426,8 @@ Menu BuildAdminMapMenu(const char[] filter)
 		tempMapList.PushString(map);
 	}
 
+	delete adminMaps;
+
 	if (filter[0])
 	{
 		// Search normal maps aswell if filter is specified
@@ -426,6 +437,8 @@ Menu BuildAdminMapMenu(const char[] filter)
 			char description[PLATFORM_MAX_PATH];
 
 			g_MapList.GetString(i, map, sizeof(map));
+			if (IsAdminOnlyMap(map))
+				continue;
 
 			MCE_GetMapDisplayName(map, display, sizeof(display));
 			if (MCE_GetMapDescription(map, description, sizeof(description)) && description[0])
@@ -543,7 +556,7 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 				return 0;
 			}
 
-			if (IsMapRestricted(param1, map))
+			if (IsAdminOnlyMap(map) || IsMapRestricted(param1, map))
 			{
 				CPrintToChat(param1, "{green}[NE]{default} %t", "Selected Map Nomination Restricted");
 				return 0;
@@ -793,6 +806,8 @@ public int Handler_AdminMapSelectMenu(Menu menu, MenuAction action, int param1, 
 		{
 			static char map[PLATFORM_MAX_PATH];
 			menu.GetItem(param2, map, sizeof(map));
+			if (!CheckCommandAccess(param1, "sm_nominate_addmap", ADMFLAG_CHANGEMAP))
+				return 0;
 
 			if (!CheckCommandAccess(param1, "sm_nominate_ignore", ADMFLAG_CHEATS, true))
 			{

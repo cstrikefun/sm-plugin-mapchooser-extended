@@ -161,6 +161,7 @@ stock void InitializeMapVoteSettings()
 			LogError("Unable to create a valid map list.");
 	}
 
+	LoadAdminOnlyMaps();
 	LoadMultimodModes();
 
 	// Disable the next level vote in TF2 and CS:GO
@@ -819,11 +820,21 @@ ArrayList BuildVoteMapPool(int mode = 0)
 	static char currentMap[PLATFORM_MAX_PATH];
 	ArrayList tempMaps = g_MapList.Clone();
 
+	// Carry an admin-only map into the ballot pool only after a forced nomination.
+	char adminMap[PLATFORM_MAX_PATH];
+	for (int i = 0; i < g_AdminOnlyMaps.Length; i++)
+	{
+		g_AdminOnlyMaps.GetString(i, adminMap, sizeof(adminMap));
+		if (FindNomination(adminMap, 0) != -1 && tempMaps.FindString(adminMap) == -1)
+			tempMaps.PushString(adminMap);
+	}
+
 	GetCurrentMap(currentMap, PLATFORM_MAX_PATH);
 	for (int i = tempMaps.Length - 1; i >= 0; i--)
 	{
 		tempMaps.GetString(i, map, PLATFORM_MAX_PATH);
-		if (strcmp(map, currentMap, false) == 0)
+		if (strcmp(map, currentMap, false) == 0 ||
+			(IsAdminOnlyMap(map) && FindNomination(map, 0) == -1))
 			tempMaps.Erase(i);
 	}
 
@@ -893,7 +904,7 @@ int FindLeastRecentlyPlayed(ArrayList candidates, StringMap nominated, StringMap
 	for (int i = 0; i < candidates.Length; i++)
 	{
 		candidates.GetString(i, map, sizeof(map));
-		if (restrictMaps && !CanMapFillVote(map, groups))
+		if (IsAdminOnlyMap(map) || (restrictMaps && !CanMapFillVote(map, groups)))
 			continue;
 		StringToLowerCase(map);
 		if (nominated.ContainsKey(map))
@@ -968,7 +979,7 @@ void CreateNextVote(ArrayList nominations, ArrayList tempMaps, StringMap nominat
 				continue;
 		}
 
-		if (restrictionsActive && !CanMapFillVote(map, groupmap))
+		if (IsAdminOnlyMap(map) || (restrictionsActive && !CanMapFillVote(map, groupmap)))
 			continue;
 
 		CountMapInGroups(map, groupmap);

@@ -62,7 +62,7 @@ public Action Command_Addmap(int client, int args)
 	GetCmdArg(1, mapname, sizeof(mapname));
 
 	int status;
-	if (!g_mapTrie.GetValue(mapname, status))
+	if (!IsAdminOnlyMap(mapname) && !g_mapTrie.GetValue(mapname, status))
 	{
 		CReplyToCommand(client, "{green}[NE]{default} %t", "NE Map Not In Pool", mapname);
 		AttemptAdminNominate(client, mapname);
@@ -532,7 +532,7 @@ public Action Command_Nominate(int client, int args)
 
 
 	int status;
-	if (!g_mapTrie.GetValue(mapname, status))
+	if (IsAdminOnlyMap(mapname) || !g_mapTrie.GetValue(mapname, status))
 	{
 		CPrintToChat(client, "{green}[NE]{default} %t", "NE Map Not In Pool", mapname);
 		AttemptNominate(client, mapname);
