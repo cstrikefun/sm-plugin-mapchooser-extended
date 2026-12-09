@@ -14,17 +14,17 @@
 | DeathRun | 17 | вес 3 | `deathrun` |
 | Football | 3 | вес 3 | `football` |
 | MG Course | 26 | вес 3 | `mg_skill` |
-| Co-op | 6 | вес 4 | `team_adventure`, `tower_defense`, `coop` |
+| Co-op | 6 | вес 2 | `team_adventure`, `tower_defense`, `coop` |
 | Bhop / KZ | 17 | вес 3 | `bhop`, `kz` |
 | Surf | 25 | вес 3 | `surf_skill` |
-| Surf RPG | 11 | вес 2 | `surf_rpg` |
+| Surf RPG | 11 | вес 4 | `surf_rpg` |
 | Surf Combat | 4 | вес 3 | `surf_combat` |
 | Classic / Arena | 35 | гарантия, вес 5 | `public`, `aim`, `awp`, `knife`, `grenade` |
-| 35HP | 4 | вес 2 | `35hp` |
-| Maniac | 1 | вес 4 | `maniac` |
-| Jail | 23 | вес 4 | `jailbreak` |
-| HNS | 9 | вес 4 | `hns` |
-| Prop Hunt | 1 | вес 4 | `prop_hunt` |
+| 35HP | 4 | вес 4 | `35hp` |
+| Maniac | 1 | вес 2 | `maniac` |
+| Jail | 23 | вес 2 | `jailbreak` |
+| HNS | 9 | вес 2 | `hns` |
+| Prop Hunt | 1 | вес 2 | `prop_hunt` |
 
 Ни одна `ze_*` карта в ротацию MultiMod не входит. У сохранённых типов `zombie_escape`, `zombie_riot` и `gungame` на этом снимке ноль карт одновременно в ротации и с BSP. Если ротация изменится, каталог относит их соответственно к MiniGames, Co-op и Classic / Arena.
 
