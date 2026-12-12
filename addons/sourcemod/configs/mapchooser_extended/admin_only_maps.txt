@@ -1,1 +1,2 @@
 // Maps available for forced admin nominations. Keep them out of the public mapcycle.
+maniac_grove_street
