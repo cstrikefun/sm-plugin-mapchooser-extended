@@ -67,14 +67,6 @@ Action AttemptNominate(int client, const char[] filter = "", int mode = 0)
 		return Plugin_Handled;
 	}
 
-#if defined RESTRICT_INTERNAL
-	if (IsClientNomBanned(client))
-	{
-		CPrintToChat(client, "{green}[NE]{default} %t", "Cannot nominate - Nombanned");
-		return Plugin_Handled;
-	}
-#endif
-
 	if (!mode && !filter[0] && UseNominationModes())
 	{
 		DisplayNominationModes(client);
@@ -101,14 +93,6 @@ Action AttemptAdminNominate(int client, const char[] filter = "")
 		CReplyToCommand(client, "{green}[NE]{default} %t", "Nominations Locked");
 		return Plugin_Handled;
 	}
-
-#if defined RESTRICT_INTERNAL
-	if (IsClientNomBanned(client))
-	{
-		CPrintToChat(client, "{green}[NE]{default} %t", "Cannot nominate - Nombanned");
-		return Plugin_Handled;
-	}
-#endif
 
 	Menu menu = BuildAdminMapMenu(filter[0] ? filter : "");
 
@@ -572,7 +556,7 @@ public int Handler_MapSelectMenu(Menu menu, MenuAction action, int param1, int p
 				return 0;
 			}
 
-			if (!CheckNominationMode(param1, map))
+			if (!CheckNominationMode(param1, map) || !AllowPlayerNomination(param1, map))
 				return 0;
 			NominateResult result = NominateMap(map, false, param1);
 			if (result == Nominate_InvalidMap)

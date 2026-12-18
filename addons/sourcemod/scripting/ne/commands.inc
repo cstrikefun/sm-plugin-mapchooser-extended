@@ -26,10 +26,6 @@ stock void CommandsInit()
 	RegConsoleCmd("sm_unnom", Command_UnNominate, "Removes your nomination");
 	RegConsoleCmd("sm_unom", Command_UnNominate, "Removes your nomination");
 
-#if defined RESTRICT_INTERNAL
-	RegConsoleCmd("sm_nomstatus", Command_NomStatus, "Shows your current nomban status.");
-#endif
-
 	RegAdminCmd("sm_nominate_force_lock", Command_DisableNE, ADMFLAG_CONVARS, "sm_nominate_force_lock - Forces to lock nominations");
 	RegAdminCmd("sm_nominate_force_unlock", Command_EnableNE, ADMFLAG_CONVARS, "sm_nominate_force_unlock - Forces to unlock nominations");
 
@@ -39,13 +35,6 @@ stock void CommandsInit()
 	RegAdminCmd("sm_nominate_exclude", Command_AddExclude, ADMFLAG_CHANGEMAP, "sm_nominate_exclude <mapname> [cooldown] [mode] - Forces a map to be inserted into the recently played maps. Effectively blocking the map from being nominated.");
 	RegAdminCmd("sm_nominate_exclude_time", Command_AddExcludeTime, ADMFLAG_CHANGEMAP, "sm_nominate_exclude_time <mapname> [cooldown] [mode] - Forces a map to be inserted into the recently played maps. Effectively blocking the map from being nominated.");
 
-#if defined RESTRICT_INTERNAL
-	RegAdminCmd("sm_nomban", Command_Nomban, ADMFLAG_BAN, "Ban a client from nominating.");
-	RegAdminCmd("sm_nombanlist", Command_NombanList, ADMFLAG_BAN, "View a list of nombanned clients.");
-	RegAdminCmd("sm_unnomban", Command_UnNomban, ADMFLAG_BAN, "Unban a client from nominating.");
-	RegAdminCmd("sm_nomunban", Command_UnNomban, ADMFLAG_BAN, "Unban a client from nominating.");
-	RegAdminCmd("sm_unomban", Command_UnNomban, ADMFLAG_BAN, "Unban a client from nominating.");
-#endif
 }
 
 public Action Command_Addmap(int client, int args)
@@ -314,111 +303,6 @@ public Action Command_AddExcludeTime(int client, int args)
 	return Plugin_Handled;
 }
 
-#if defined RESTRICT_INTERNAL
-public Action Command_Nomban(int client, int args)
-{
-	if (GetCmdArgs() != 2)
-	{
-		CReplyToCommand(client, "{green}[NE]{default} %t", "Nomban usage");
-		return Plugin_Handled;
-	}
-
-	char target_argument[64];
-	GetCmdArg(1, target_argument, sizeof(target_argument));
-
-	int target = -1;
-	if ((target = FindTarget(client, target_argument, true, false)) == -1)
-	{
-		return Plugin_Handled;
-	}
-
-	if (!AreClientCookiesCached(target))
-	{
-		CReplyToCommand(client, "{green}[NE]{default} %t", "Cookies are not cached");
-		return Plugin_Handled;
-	}
-
-	if (IsClientNomBanned(target))
-	{
-		CReplyToCommand(client, "{green}[NE]{default} %t", "Already nombanned", target);
-		return Plugin_Handled;
-	}
-
-	char sLen[64];
-	GetCmdArg(2, sLen, sizeof(sLen));
-	int length = StringToInt(sLen);
-	int maxtime = g_Cvar_MaxBanTime.IntValue;
-	if (maxtime < 0)
-		maxtime = 10080;
-
-	bool bPerm = CheckCommandAccess(client, "sm_nomban_perm", ADMFLAG_RCON);
-
-	if ((length == NOMBAN_PERMANENT || length > maxtime) && bPerm || length > NOMBAN_PERMANENT && length <= maxtime)
-	{
-		NomBanClient(target, length*60, client);
-	}
-	else
-	{
-		CReplyToCommand(client, "{green}[NE]{default} %t", "Nomban usage");
-	}
-
-	return Plugin_Handled;
-}
-
-public Action Command_UnNomban(int client, int args)
-{
-	if (GetCmdArgs() < 1)
-	{
-		CReplyToCommand(client, "{green}[NE]{default} %t", "UnNomban usage");
-		return Plugin_Handled;
-	}
-
-	char target_argument[64];
-	GetCmdArg(1, target_argument, sizeof(target_argument));
-
-	int target = -1;
-	if ((target = FindTarget(client, target_argument, true, false)) == -1)
-		return Plugin_Handled;
-
-	if (!IsClientNomBanned(target))
-	{
-		CReplyToCommand(client, "{green}[NE]{default} %t", "Already not nombanned", target);
-		return Plugin_Handled;
-	}
-
-	UnNomBanClient(target, client);
-
-	return Plugin_Handled;
-}
-
-public Action Command_NombanList(int client, int args)
-{
-	if (client == 0)
-	{
-		PrintToServer("--------------------");
-		PrintToServer("Nomban List");
-		PrintToServer("--------------------");
-
-		for (int i = 1; i <= MaxClients; i++)
-		{
-			if (!IsClientNomBanned(i))
-				continue;
-
-			int uid = GetClientUserId(i);
-
-			PrintToServer("[#%d] %N", uid, i);
-		}
-		PrintToServer("--------------------");
-	}
-	else
-	{
-		PrepareNombanListMenu(client);
-	}
-
-	return Plugin_Handled;
-}
-#endif
-
 public Action Command_DisableNE(int client, int args)
 {
 	if (!g_bNEAllowed)
@@ -536,7 +420,6 @@ public Action Command_Nominate(int client, int args)
 	static char mapname[PLATFORM_MAX_PATH];
 	GetCmdArg(1, mapname, sizeof(mapname));
 
-
 	int status;
 	if (IsAdminOnlyMap(mapname) || !g_mapTrie.GetValue(mapname, status))
 	{
@@ -631,7 +514,7 @@ public Action Command_Nominate(int client, int args)
 		return Plugin_Handled;
 	}
 
-	if (!CheckNominationMode(client, mapname))
+	if (!CheckNominationMode(client, mapname) || !AllowPlayerNomination(client, mapname))
 		return Plugin_Handled;
 
 	NominateResult result = NominateMap(mapname, false, client);
@@ -715,38 +598,6 @@ public Action Command_UnNominate(int client, int args)
 
 	return Plugin_Handled;
 }
-
-#if defined RESTRICT_INTERNAL
-public Action Command_NomStatus(int client, int args)
-{
-	if (client == 0)
-	{
-		ReplyToCommand(client, "[NE] %t", "Can only use command in game");
-		return Plugin_Handled;
-	}
-
-	int target = client;
-
-	if (args > 0)
-	{
-		char targ[64];
-		GetCmdArg(1, targ, sizeof(targ));
-		target = FindTarget(client, targ, true, false);
-		if (target == -1)
-			return Plugin_Handled;
-	}
-
-	if (!AreClientCookiesCached(target))
-	{
-		CPrintToChat(client, "{green}[NE]{default} %t", "Cookies are not cached");
-		return Plugin_Handled;
-	}
-
-	PrepareNomStatusMenu(client, target);
-
-	return Plugin_Handled;
-}
-#endif
 
 public Action Command_NominateList(int client, int args)
 {

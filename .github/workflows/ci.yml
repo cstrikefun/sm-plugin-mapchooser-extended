@@ -58,9 +58,10 @@ jobs:
         working-directory: addons/sourcemod/scripting
         run: |
           set -euo pipefail
-          mkdir -p ../plugins
+          mkdir -p ../plugins/disabled
           spcomp -i include -o ../plugins/mapchooser_extended.smx mapchooser_extended.sp
           spcomp -i include -o ../plugins/nominations_extended.smx nominations_extended.sp
+          spcomp -i include -o ../plugins/disabled/nominations_restrict.smx nominations_restrict.sp
           spcomp -i include -o ../plugins/rockthevote_extended.smx rockthevote_extended.sp
           spcomp -i include -o ../plugins/mapchooser_extended_sounds.smx mapchooser_extended_sounds.sp
 
@@ -69,6 +70,8 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/package/addons/sourcemod/plugins
           cp addons/sourcemod/plugins/*.smx /tmp/package/addons/sourcemod/plugins/
+          mkdir -p /tmp/package/addons/sourcemod/plugins/disabled
+          cp addons/sourcemod/plugins/disabled/nominations_restrict.smx /tmp/package/addons/sourcemod/plugins/disabled/
           cp -R addons/sourcemod/configs /tmp/package/addons/sourcemod/
           cp -R addons/sourcemod/translations /tmp/package/addons/sourcemod/
           mkdir -p /tmp/package/sound

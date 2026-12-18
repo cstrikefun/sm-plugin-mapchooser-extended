@@ -245,7 +245,9 @@ Advanced Automated Map Voting with Extensions
 - sm_setnextmap - Set the next map.
 ## Nominations Extended:
 
-Встроенные персональные запреты номинаций по умолчанию отключены. Для включения раскомментируйте `#define RESTRICT_INTERNAL` в `nominations_extended.sp` и пересоберите плагин. Для отключения уберите определение. Без него плагин не регистрирует команды и таймер банов, не читает и не перезаписывает записи запретов. Существующие записи сохраняются. В сборке с запретами запись `0:0` игнорируется.
+Персональные запреты вынесены в отдельный модуль `nominations_restrict.smx`. В архиве он лежит в `plugins/disabled`. Для установки перенесите его в каталог плагинов перед запуском сервера. Для работы только с внешним провайдером оставьте модуль отключённым. Основной плагин вызывает `OnClientNominate(client, map)` для меню и команд игрока. Ответ `Plugin_Handled` или `Plugin_Stop` отклоняет номинацию. Административное добавление карты остаётся отдельной командой.
+
+Только `nominations_restrict.sp` определяет `RESTRICT_INTERNAL` и подключает команды, таймер и сохранение персональных запретов. Основной плагин не читает и не перезаписывает эти записи. Запись `0:0` игнорируется.
 
 ### Cvars
 - ne_version (default: plugin version) - Nominations Extended Version.
@@ -256,13 +258,13 @@ Advanced Automated Map Voting with Extensions
 - sm_nominate_vip_timeframe (default: 1) - Enable VIP-only nomination timeframe.
 - sm_nominate_vip_timeframe_mintime (default: 1800) - VIP timeframe start (HHMM).
 - sm_nominate_vip_timeframe_maxtime (default: 2200) - VIP timeframe end (HHMM).
-- sm_nominate_max_ban_time (default: 10080) - Maximum nomban duration (minutes, non-rcon+). (RESTRICT_INTERNAL only)
+- sm_nominate_max_ban_time (default: 10080) - Maximum nomban duration (minutes, non-rcon+). (nominations_restrict.smx only)
 ### Commands
 #### Public
 - sm_nom, sm_nominate - Nominate a map.
 - sm_noms, sm_nomlist - List nominated maps.
 - sm_unnominate, sm_unnom - Remove your nomination.
-- sm_nomstatus - Show a player's current nomination-ban status. (RESTRICT_INTERNAL only)
+- sm_nomstatus - Show a player's current nomination-ban status. (nominations_restrict.smx only)
 #### Admin
 - sm_nominate_force_lock - Force lock nominations.
 - sm_nominate_force_unlock - Force unlock nominations.
@@ -272,9 +274,9 @@ Advanced Automated Map Voting with Extensions
 - sm_nominate_exclude_time <mapname> [time] [mode] - Same with a time cooldown (`2h`, `1h30m`, `45m`...).
 
   `mode`: 0 = the map's own `Cooldown` / `CooldownTime` from the config (default without a cooldown), 1 = set or replace (default when a cooldown is given), 2 = only if longer than the cooldown the map already has.
-- sm_nomban - Ban a client from nominating. (RESTRICT_INTERNAL only)
-- sm_nombanlist - View a list of nomination-banned clients. (RESTRICT_INTERNAL only)
-- sm_unnomban, sm_nomunban, sm_unomban - Unban a client from nominating. (RESTRICT_INTERNAL only)
+- sm_nomban - Ban a client from nominating. (nominations_restrict.smx only)
+- sm_nombanlist - View a list of nomination-banned clients. (nominations_restrict.smx only)
+- sm_unnomban, sm_nomunban, sm_unomban - Unban a client from nominating. (nominations_restrict.smx only)
 ## Rock The Vote Extended:
 ### Cvars
 - sm_rtv_needed (default: 0.65) - Percentage of Steam players added to RTV calculation.

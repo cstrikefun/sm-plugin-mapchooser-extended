@@ -9,6 +9,7 @@
 * ============================================================================
 */
 
+GlobalForward g_hCanNominate;
 GlobalForward g_hOnPublicMapInsert = null;
 GlobalForward g_hOnPublicMapReplaced = null;
 GlobalForward g_hOnAdminMapInsert = null;
@@ -16,6 +17,7 @@ GlobalForward g_hOnMapNominationRemove = null;
 
 stock void API_ForwardsInit()
 {
+	g_hCanNominate = new GlobalForward("OnClientNominate", ET_Hook, Param_Cell, Param_String);
 	g_hOnPublicMapInsert = new GlobalForward("NE_OnPublicMapInsert", ET_Ignore, Param_Cell, Param_String, Param_Cell, Param_Cell, Param_Cell);
 	g_hOnPublicMapReplaced = new GlobalForward("NE_OnPublicMapReplaced", ET_Ignore, Param_Cell, Param_String, Param_Cell, Param_Cell, Param_Cell);
 	g_hOnAdminMapInsert = new GlobalForward("NE_OnAdminMapInsert", ET_Ignore, Param_Cell, Param_String);
@@ -58,4 +60,14 @@ stock void Forward_OnMapNominationRemove(int client, char[] mapname)
 	Call_PushCell(client);
 	Call_PushString(mapname);
 	Call_Finish();
+}
+bool AllowPlayerNomination(int client, const char[] map)
+{
+	if (!g_hCanNominate.FunctionCount)
+		return true;
+	Action result = Plugin_Continue;
+	Call_StartForward(g_hCanNominate);
+	Call_PushCell(client);
+	Call_PushString(map);
+	return Call_Finish(result) == SP_ERROR_NONE && result < Plugin_Handled;
 }

@@ -17,6 +17,9 @@
  */
 native int GetNominationPool(ArrayList &pool);
 
+// Called before a player's nomination through the menu or chat. Return Plugin_Handled to veto.
+forward Action OnClientNominate(int client, const char[] map);
+
 /**
  * Insert map from the current nomination pool
  * 

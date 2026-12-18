@@ -10,8 +10,4 @@ nominations_extended • Справка
 В консоли вместо ! используйте sm_ (например, !nom → sm_nom). Аргументы те же. Без указанного флага команда доступна игрокам. Аргументы в [] необязательны.
 Консольные имена — sm_nom, sm_nominate, sm_modes, sm_noms, sm_nomlist, sm_unnominate, sm_unominate, sm_unnom, sm_unom, sm_nominate_force_lock, sm_nominate_force_unlock, sm_nominate_addmap, sm_nominate_removemap, sm_nominate_exclude, sm_nominate_exclude_time.
 
-Встроенные запреты номинаций по умолчанию выключены. Ограничения отдельного плагина сохраняются. Чтобы включить встроенные запреты, раскомментируйте #define RESTRICT_INTERNAL в nominations_extended.sp и пересоберите плагин. Для отключения уберите определение целиком.
-Только в сборке с RESTRICT_INTERNAL доступны следующие команды.
-!nomstatus [игрок] — показать состояние запрета в игре, по умолчанию своё. Требуется загрузка настроек игрока.
-Флаг d — !nomban <игрок> <минуты> запрещает номинации, !nombanlist показывает список, !unnomban, !nomunban, !unomban <игрок> снимают запрет. Для бессрочного запрета или превышения лимита нужно право sm_nomban_perm (по умолчанию флаг m, RCON).
-В консоли — sm_nomstatus, sm_nomban, sm_nombanlist, sm_unnomban, sm_nomunban, sm_unomban. Срок 0 означает бессрочный запрет. Лимит sm_nominate_max_ban_time по умолчанию 10080 минут.
+Персональных банов в основном плагине нет. Проверку выполняют подключённые обработчики OnClientNominate. Команды отдельного модуля описаны в nominations_restrict_commands.txt.
