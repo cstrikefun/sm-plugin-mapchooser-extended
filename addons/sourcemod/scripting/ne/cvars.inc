@@ -18,7 +18,9 @@ ConVar g_Cvar_ExcludeOld;
 ConVar g_Cvar_ExcludeCurrent;
 ConVar g_Cvar_InitialDelay;
 ConVar g_Cvar_NominateDelay;
+#if defined RESTRICT_INTERNAL
 ConVar g_Cvar_MaxBanTime;
+#endif
 
 // VIP Nomination Convars
 ConVar g_Cvar_VIPTimeframe;
@@ -36,7 +38,9 @@ stock void CvarsInit()
 	g_Cvar_VIPTimeframeMinTime = CreateConVar("sm_nominate_vip_timeframe_mintime", "1800", "Start of the timeframe where only VIPs can nominate maps (Format: HHMM)", 0, true, 0000.00, true, 2359.0);
 	g_Cvar_VIPTimeframeMaxTime = CreateConVar("sm_nominate_vip_timeframe_maxtime", "2200", "End of the timeframe where only VIPs can nominate maps (Format: HHMM)", 0, true, 0000.00, true, 2359.0);
 
+#if defined RESTRICT_INTERNAL
 	g_Cvar_MaxBanTime = CreateConVar("sm_nominate_max_ban_time", "10080", "Maximum time a client can be nombanned in minutes (for non rcon+)", 0, true);
+#endif
 
 	// Nominations Extended cvars
 	CreateConVar("ne_version", NE_VERSION, "Nominations Extended Version", FCVAR_SPONLY|FCVAR_NOTIFY|FCVAR_DONTRECORD);

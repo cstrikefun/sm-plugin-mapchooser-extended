@@ -47,12 +47,17 @@
 #tryinclude <zleader>
 #define REQUIRE_PLUGIN
 
+// Uncomment to let NE manage personal nomination bans instead of an external plugin.
+// #define RESTRICT_INTERNAL
+
 #include "admin_only_maps.inc"
 #include "ne/cvars.inc"
 #include "ne/forwards.inc"
 #include "ne/functions.inc"
 #include "ne/cookies.inc"
+#if defined RESTRICT_INTERNAL
 #include "ne/bans.inc"
+#endif
 #include "ne/commands.inc"
 #include "ne/natives.inc"
 #include "ne/modes.inc"
@@ -78,8 +83,10 @@ public void OnPluginStart()
 	CommandsInit();
 	CookiesInit();
 
+#if defined RESTRICT_INTERNAL
 	// Timer Checker
 	CreateTimer(60.0, Timer_NomBansChecker, _, TIMER_REPEAT);
+#endif
 }
 
 public APLRes AskPluginLoad2(Handle hThis, bool bLate, char[] err, int iErrLen)

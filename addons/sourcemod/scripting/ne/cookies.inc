@@ -21,7 +21,9 @@ stock void CookiesInit()
 	g_hShowUnavailableMaps = new Cookie("NE_hide_unavailable", "Hide unavailable maps from the nominations list", CookieAccess_Protected);
 	g_hHideMapsTiers = new Cookie("NE_hide_maps_tiers", "Hide Maps Tiers names from the nominations list", CookieAccess_Protected);
 
+#if defined RESTRICT_INTERNAL
 	InitNomBanCookies();
+#endif
 
 	if (g_bLate)
 	{
@@ -44,7 +46,9 @@ stock void ResetClientCookies(int client)
 {
 	g_bShowUnavailableMaps[client] = false;
 	g_bHideMapsTiers[client] = false;
+#if defined RESTRICT_INTERNAL
 	ResetClientNombanState(client);
+#endif
 }
 
 public void OnClientCookiesCached(int client)
@@ -63,7 +67,9 @@ public void ReadClientCookies(int client) {
 	g_hHideMapsTiers.Get(client, buffer, sizeof(buffer));
 	g_bHideMapsTiers[client] = (buffer[0] != '\0') ? view_as<bool>(StringToInt(buffer)) : false;
 
+#if defined RESTRICT_INTERNAL
 	ReadClientNombanCookies(client);
+#endif
 }
 
 public void SetClientCookies(int client)
@@ -78,7 +84,9 @@ public void SetClientCookies(int client)
 	Format(sValue, sizeof(sValue), "%i", g_bHideMapsTiers[client]);
 	g_hHideMapsTiers.Set(client, sValue);
 
+#if defined RESTRICT_INTERNAL
 	SaveClientNombanStatus(client);
+#endif
 }
 
 public void NE_CookieHandler(int client, CookieMenuAction action, any info, char[] buffer, int maxlen)

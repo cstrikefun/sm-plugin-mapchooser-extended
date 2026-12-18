@@ -15,7 +15,7 @@
 Cookie g_hNomBanStatus = null; // Format("length:timeIssued")
 Cookie g_hAdminNomBan = null; // Admin who gave the nomban
 
-int g_iNomBanLength[MAXPLAYERS+1];
+int g_iNomBanLength[MAXPLAYERS+1] = { NOMBAN_NOTBANNED, ... };
 int g_iNomBanStart[MAXPLAYERS+1];
 
 char g_sNomBanAdmin[MAXPLAYERS+1][PLATFORM_MAX_PATH];
@@ -34,23 +34,37 @@ stock void ResetClientNombanState(int client)
 	g_sNomBanAdmin[client][0] = '\0';
 }
 
+// A permanent ban has zero duration but must have a real issue timestamp.
+stock bool ParseNomBan(const char[] value, int &duration, int &issued)
+{
+	int separator = FindCharInString(value, ':');
+	if (separator <= 0 || !value[separator + 1])
+		return false;
+	for (int i = 0; value[i]; i++)
+	{
+		if (i != separator && !IsCharNumeric(value[i]))
+			return false;
+	}
+	char seconds[12];
+	if (separator >= sizeof(seconds))
+		return false;
+	strcopy(seconds, separator + 1, value);
+	return StringToIntEx(seconds, duration) == separator && duration >= 0
+		&& StringToIntEx(value[separator + 1], issued) == strlen(value[separator + 1]) && issued > 0;
+}
+
 stock void ReadClientNombanCookies(int client)
 {
+	ResetClientNombanState(client);
 	char buffer[128];
 	g_hNomBanStatus.Get(client, buffer, sizeof(buffer));
-	if (strcmp(buffer, "") == 0)
-	{
-		ResetClientNombanState(client);
+	int duration, issued;
+	if (!ParseNomBan(buffer, duration, issued))
 		return;
-	}
 
 	g_hAdminNomBan.Get(client, g_sNomBanAdmin[client], sizeof(g_sNomBanAdmin[]));
-
-	char sBuffer[2][64];
-	ExplodeString(buffer, ":", sBuffer, sizeof(sBuffer), sizeof(sBuffer[]), true);
-	g_iNomBanLength[client] = StringToInt(sBuffer[0]);
-	g_iNomBanStart[client] = StringToInt(sBuffer[1]);
-
+	g_iNomBanLength[client] = duration;
+	g_iNomBanStart[client] = issued;
 	if (IsClientNomBanned(client))
 		RemoveNominationByOwner(client);
 }
@@ -256,7 +270,7 @@ public void UnNomBanClient(int client, int admin)
 
 stock void SaveClientNombanStatus(int client)
 {
-	if (g_iNomBanLength[client] != NOMBAN_NOTBANNED)
+	if (g_iNomBanLength[client] != NOMBAN_NOTBANNED && g_iNomBanStart[client] > 0)
 	{
 		char buffer[128];
 		Format(buffer, sizeof(buffer), "%d:%d", g_iNomBanLength[client], g_iNomBanStart[client]);
@@ -272,7 +286,7 @@ stock void SaveClientNombanStatus(int client)
 
 stock bool IsClientNomBanned(int client)
 {
-	if (!IsClientInGame(client) || !AreClientCookiesCached(client) || g_iNomBanLength[client] == NOMBAN_NOTBANNED)
+	if (!IsClientInGame(client) || !AreClientCookiesCached(client) || g_iNomBanLength[client] == NOMBAN_NOTBANNED || g_iNomBanStart[client] <= 0)
 		return false;
 
 	if (g_iNomBanLength[client] == NOMBAN_PERMANENT || GetTime() < g_iNomBanStart[client] + g_iNomBanLength[client])

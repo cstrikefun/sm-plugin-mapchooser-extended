@@ -67,11 +67,13 @@ Action AttemptNominate(int client, const char[] filter = "", int mode = 0)
 		return Plugin_Handled;
 	}
 
+#if defined RESTRICT_INTERNAL
 	if (IsClientNomBanned(client))
 	{
 		CPrintToChat(client, "{green}[NE]{default} %t", "Cannot nominate - Nombanned");
 		return Plugin_Handled;
 	}
+#endif
 
 	if (!mode && !filter[0] && UseNominationModes())
 	{
@@ -100,11 +102,13 @@ Action AttemptAdminNominate(int client, const char[] filter = "")
 		return Plugin_Handled;
 	}
 
+#if defined RESTRICT_INTERNAL
 	if (IsClientNomBanned(client))
 	{
 		CPrintToChat(client, "{green}[NE]{default} %t", "Cannot nominate - Nombanned");
 		return Plugin_Handled;
 	}
+#endif
 
 	Menu menu = BuildAdminMapMenu(filter[0] ? filter : "");
 

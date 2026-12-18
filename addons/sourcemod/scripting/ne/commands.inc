@@ -26,7 +26,9 @@ stock void CommandsInit()
 	RegConsoleCmd("sm_unnom", Command_UnNominate, "Removes your nomination");
 	RegConsoleCmd("sm_unom", Command_UnNominate, "Removes your nomination");
 
+#if defined RESTRICT_INTERNAL
 	RegConsoleCmd("sm_nomstatus", Command_NomStatus, "Shows your current nomban status.");
+#endif
 
 	RegAdminCmd("sm_nominate_force_lock", Command_DisableNE, ADMFLAG_CONVARS, "sm_nominate_force_lock - Forces to lock nominations");
 	RegAdminCmd("sm_nominate_force_unlock", Command_EnableNE, ADMFLAG_CONVARS, "sm_nominate_force_unlock - Forces to unlock nominations");
@@ -37,11 +39,13 @@ stock void CommandsInit()
 	RegAdminCmd("sm_nominate_exclude", Command_AddExclude, ADMFLAG_CHANGEMAP, "sm_nominate_exclude <mapname> [cooldown] [mode] - Forces a map to be inserted into the recently played maps. Effectively blocking the map from being nominated.");
 	RegAdminCmd("sm_nominate_exclude_time", Command_AddExcludeTime, ADMFLAG_CHANGEMAP, "sm_nominate_exclude_time <mapname> [cooldown] [mode] - Forces a map to be inserted into the recently played maps. Effectively blocking the map from being nominated.");
 
+#if defined RESTRICT_INTERNAL
 	RegAdminCmd("sm_nomban", Command_Nomban, ADMFLAG_BAN, "Ban a client from nominating.");
 	RegAdminCmd("sm_nombanlist", Command_NombanList, ADMFLAG_BAN, "View a list of nombanned clients.");
 	RegAdminCmd("sm_unnomban", Command_UnNomban, ADMFLAG_BAN, "Unban a client from nominating.");
 	RegAdminCmd("sm_nomunban", Command_UnNomban, ADMFLAG_BAN, "Unban a client from nominating.");
 	RegAdminCmd("sm_unomban", Command_UnNomban, ADMFLAG_BAN, "Unban a client from nominating.");
+#endif
 }
 
 public Action Command_Addmap(int client, int args)
@@ -310,6 +314,7 @@ public Action Command_AddExcludeTime(int client, int args)
 	return Plugin_Handled;
 }
 
+#if defined RESTRICT_INTERNAL
 public Action Command_Nomban(int client, int args)
 {
 	if (GetCmdArgs() != 2)
@@ -412,6 +417,7 @@ public Action Command_NombanList(int client, int args)
 
 	return Plugin_Handled;
 }
+#endif
 
 public Action Command_DisableNE(int client, int args)
 {
@@ -710,6 +716,7 @@ public Action Command_UnNominate(int client, int args)
 	return Plugin_Handled;
 }
 
+#if defined RESTRICT_INTERNAL
 public Action Command_NomStatus(int client, int args)
 {
 	if (client == 0)
@@ -739,6 +746,7 @@ public Action Command_NomStatus(int client, int args)
 
 	return Plugin_Handled;
 }
+#endif
 
 public Action Command_NominateList(int client, int args)
 {

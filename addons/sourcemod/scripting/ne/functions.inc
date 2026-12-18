@@ -284,11 +284,13 @@ public void OnNominationRemoved(const char[] map, int owner)
 
 stock bool IsNominateAllowed(int client)
 {
+#if defined RESTRICT_INTERNAL
 	if (IsClientNomBanned(client))
 	{
 		CPrintToChat(client, "{green}[NE]{default} %t", "Cannot nominate - Nombanned");
 		return false;
 	}
+#endif
 
 	if (!CheckCommandAccess(client, "sm_tag", ADMFLAG_CUSTOM1))
 	{

@@ -244,6 +244,9 @@ Advanced Automated Map Voting with Extensions
 - sm_mapvote - Forces MapChooser to attempt to run a map vote now.
 - sm_setnextmap - Set the next map.
 ## Nominations Extended:
+
+Встроенные персональные запреты номинаций по умолчанию отключены. Для включения раскомментируйте `#define RESTRICT_INTERNAL` в `nominations_extended.sp` и пересоберите плагин. Для отключения уберите определение. Без него плагин не регистрирует команды и таймер банов, не читает и не перезаписывает записи запретов. Существующие записи сохраняются. В сборке с запретами запись `0:0` игнорируется.
+
 ### Cvars
 - ne_version (default: plugin version) - Nominations Extended Version.
 - sm_nominate_excludeold (default: 1) - Exclude maps currently excluded by MapChooser.
@@ -253,13 +256,13 @@ Advanced Automated Map Voting with Extensions
 - sm_nominate_vip_timeframe (default: 1) - Enable VIP-only nomination timeframe.
 - sm_nominate_vip_timeframe_mintime (default: 1800) - VIP timeframe start (HHMM).
 - sm_nominate_vip_timeframe_maxtime (default: 2200) - VIP timeframe end (HHMM).
-- sm_nominate_max_ban_time (default: 10080) - Maximum nomban duration (minutes, non-rcon+).
+- sm_nominate_max_ban_time (default: 10080) - Maximum nomban duration (minutes, non-rcon+). (RESTRICT_INTERNAL only)
 ### Commands
 #### Public
 - sm_nom, sm_nominate - Nominate a map.
 - sm_noms, sm_nomlist - List nominated maps.
 - sm_unnominate, sm_unnom - Remove your nomination.
-- sm_nomstatus - Show a player's current nomination-ban status.
+- sm_nomstatus - Show a player's current nomination-ban status. (RESTRICT_INTERNAL only)
 #### Admin
 - sm_nominate_force_lock - Force lock nominations.
 - sm_nominate_force_unlock - Force unlock nominations.
@@ -269,9 +272,9 @@ Advanced Automated Map Voting with Extensions
 - sm_nominate_exclude_time <mapname> [time] [mode] - Same with a time cooldown (`2h`, `1h30m`, `45m`...).
 
   `mode`: 0 = the map's own `Cooldown` / `CooldownTime` from the config (default without a cooldown), 1 = set or replace (default when a cooldown is given), 2 = only if longer than the cooldown the map already has.
-- sm_nomban - Ban a client from nominating.
-- sm_nombanlist - View a list of nomination-banned clients.
-- sm_unnomban, sm_nomunban, sm_unomban - Unban a client from nominating.
+- sm_nomban - Ban a client from nominating. (RESTRICT_INTERNAL only)
+- sm_nombanlist - View a list of nomination-banned clients. (RESTRICT_INTERNAL only)
+- sm_unnomban, sm_nomunban, sm_unomban - Unban a client from nominating. (RESTRICT_INTERNAL only)
 ## Rock The Vote Extended:
 ### Cvars
 - sm_rtv_needed (default: 0.65) - Percentage of Steam players added to RTV calculation.
