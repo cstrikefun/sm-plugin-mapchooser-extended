@@ -24,45 +24,24 @@ bool AddFamily(StringMap families, const char[] map)
 	return families.SetValue(key, 1, false);
 }
 
-// Pick the leading four by frequency, then sample the rest without replacement.
-// Keep map/group restrictions and the caller's nomination order intact.
+// Draw without replacement. Each candidate is checked at most once.
 void FillPublic(ArrayList output, ArrayList pool, StringMap groups, StringMap families, int slots)
 {
 	bool restricted = InternalAreRestrictionsActive();
-	char map[PLATFORM_MAX_PATH], key[PLATFORM_MAX_PATH];
-	for (int i = pool.Length - 1; i >= 0; i--)
+	char map[PLATFORM_MAX_PATH];
+	for (int left = pool.Length; left > 0 && slots > 0; left--)
 	{
+		int i = GetRandomInt(0, left - 1);
 		pool.GetString(i, map, sizeof(map));
+		if (i != left - 1)
+			pool.SwapAt(i, left - 1);
 		if (FindRotationMapMode(map) != g_PublicGroup || IsAdminOnlyMap(map))
-			pool.Erase(i);
-	}
-	for (int slot = 0; slot < slots; slot++)
-	{
-		int best = -1, score = -1, ties;
-		for (int i = 0; i < pool.Length; i++)
-		{
-			pool.GetString(i, map, sizeof(map));
-			MapFamily(map, key, sizeof(key));
-			if (families.ContainsKey(key) || (restricted && !CanMapFillVote(map, groups)))
-				continue;
-			int count = slot < 4 ? MapPopularity(map) : 0;
-			if (count < score)
-				continue;
-			if (count > score)
-			{
-				score = count;
-				ties = 0;
-			}
-			if (GetRandomInt(0, ties++) == 0)
-				best = i;
-		}
-		if (best < 0)
-			break;
-		pool.GetString(best, map, sizeof(map));
+			continue;
+		if ((restricted && !CanMapFillVote(map, groups)) || !AddFamily(families, map))
+			continue;
 		output.PushString(map);
-		AddFamily(families, map);
 		CountMapInGroups(map, groups);
-		pool.Erase(best);
+		slots--;
 	}
 }
 

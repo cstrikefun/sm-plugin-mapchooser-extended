@@ -41,7 +41,7 @@
 
 #define MCE_V_MAJOR "1"
 #define MCE_V_MINOR "18"
-#define MCE_V_PATCH "5"
+#define MCE_V_PATCH "6"
 
 #define MCE_VERSION MCE_V_MAJOR..."."...MCE_V_MINOR..."."...MCE_V_PATCH
 
@@ -407,8 +407,6 @@ native bool MCE_CanShowMapTierInChat();
  */
 native int MCE_GetMapMode(const char[] map, char[] display, int maxlen);
 
-// Completed sessions during the last 30 days, cached at map start.
-native int MCE_GetMapPopularity(const char[] map);
 native bool MCE_IsPublicMap(const char[] map);
 
 /**

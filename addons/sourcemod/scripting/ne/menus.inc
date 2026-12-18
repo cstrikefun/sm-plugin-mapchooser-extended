@@ -358,10 +358,6 @@ Menu BuildMapMenu(const char[] filter, int client, int mode, NominationCategory 
 	bool grouped = UseNominationModes();
 	int players = grouped && hideUnavailable ? NominationHumanCount() : 0;
 	char modeName[96], typeName[96];
-	ArrayList popularityOrder = null;
-	if (category == NominationCategory_Public && GetFeatureStatus(FeatureType_Native, "MCE_GetMapPopularity") == FeatureStatus_Available)
-		popularityOrder = new ArrayList(2);
-
 	for (int i = 0; i < g_SortedMapList.Length; i++)
 	{
 		g_SortedMapList.GetString(i, map, sizeof(map));
@@ -399,41 +395,11 @@ Menu BuildMapMenu(const char[] filter, int client, int mode, NominationCategory 
 		if (filter[0] && StrContains(map, filter, false) == -1 && StrContains(display, filter, false) == -1)
 			continue;
 
-		if (popularityOrder != null)
-		{
-			int row[2];
-			row[0] = MCE_GetMapPopularity(map);
-			row[1] = i;
-			popularityOrder.PushArray(row);
-		}
-		else
-			menu.AddItem(map, display);
-	}
-
-	if (popularityOrder != null)
-	{
-		popularityOrder.SortCustom(NominationPopularitySort);
-		for (int i = 0; i < popularityOrder.Length; i++)
-		{
-			int index = popularityOrder.Get(i, 1);
-			g_SortedMapList.GetString(index, map, sizeof(map));
-			g_SortedMapDisplay.GetString(index, display, sizeof(display));
-			menu.AddItem(map, display);
-		}
-		delete popularityOrder;
+		menu.AddItem(map, display);
 	}
 
 	menu.ExitButton = true;
 	return menu;
-}
-
-public int NominationPopularitySort(int left, int right, ArrayList rows, Handle data)
-{
-	int leftCount = rows.Get(left, 0);
-	int rightCount = rows.Get(right, 0);
-	if (leftCount != rightCount)
-		return leftCount > rightCount ? -1 : 1;
-	return rows.Get(left, 1) - rows.Get(right, 1);
 }
 
 Menu BuildAdminMapMenu(const char[] filter)

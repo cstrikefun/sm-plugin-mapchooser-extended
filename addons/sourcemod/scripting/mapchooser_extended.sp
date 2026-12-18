@@ -66,7 +66,6 @@
 #include "mce/globals_variables.inc"
 #include "mce/cvars.inc"
 #include "mce/forwards.inc"
-#include "mce/popularity.inc"
 #include "mce/public_ballot.inc"
 #include "mce/functions.inc"
 #include "mce/commands.inc"
@@ -143,7 +142,6 @@ public void OnLibraryRemoved(const char[] name)
 
 public void OnMapStart()
 {
-	LoadPopularity();
 	InitializeGameModeSettings();
 	InitializeGroupSettings();
 	InitializeMapTiers();
@@ -158,7 +156,6 @@ public void OnConfigsExecuted()
 
 public void OnMapEnd()
 {
-	RecordPopularity();
 	CleanOnMapEnd();
 	InternalStoreMapCooldowns();
 }
