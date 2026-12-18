@@ -4,7 +4,7 @@ nominations_extended • Справка
 
 Команды и доступ
 !nom, !nominate [карта] — предложить карту. !modes — режимы. !noms, !nomlist — список предложений. !unnominate, !unominate, !unnom, !unom — снять свою карту. !nomstatus — проверить запрет.
-В MultiMod команда !nominate без аргумента открывает Public, Aim, AWP, MiniGames и Остальные режимы. !nominate <название или часть названия> ищет по всем режимам.
+В MultiMod !nominate без аргумента и !modes открывают полный список групп с перелистыванием. Public, Aim и AWP показаны отдельно в начале списка. !nominate <название или часть названия> ищет по всем режимам.
 Флаг h — !nominate_force_lock и !nominate_force_unlock закрывают и открывают номинации.
 Флаг g — !nominate_addmap <карта> и !nominate_removemap <карта> добавляют и убирают карту. !nominate_exclude и !nominate_exclude_time принимают <карта> [срок] [режим 0–2] и исключают карту по числу карт или времени соответственно.
 Флаг d — !nomban <игрок> <минуты> запрещает номинации, !nombanlist показывает список, !unnomban, !nomunban, !unomban <игрок> снимают запрет. Для бессрочного запрета или превышения лимита нужно право sm_nomban_perm (по умолчанию флаг m, RCON).

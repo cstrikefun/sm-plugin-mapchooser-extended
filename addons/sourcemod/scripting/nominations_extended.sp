@@ -71,7 +71,6 @@ public void OnPluginStart()
 {
 	LoadTranslations("mapchooser_extended.phrases");
 	LoadTranslations("mapchooser_mode_vote.phrases");
-	LoadTranslations("nominations_extended_categories.phrases");
 	LoadTranslations("common.phrases");
 
 	InitializeMapLists();
@@ -90,7 +89,6 @@ public APLRes AskPluginLoad2(Handle hThis, bool bLate, char[] err, int iErrLen)
 	MarkNativeAsOptional("MCE_GetMapMode");
 	MarkNativeAsOptional("MCE_GetModeMinPlayers");
 	MarkNativeAsOptional("MCE_GetMapVoteDetails");
-	MarkNativeAsOptional("MCE_IsPublicMap");
 	RegPluginLibrary("nominations");
 
 	// Initializes all main natives and forwards.
@@ -120,8 +118,6 @@ public void OnClientConnected(int client)
 {
 	ResetClientCookies(client);
 	g_Player_NominationDelay[client] = 0;
-	g_NominationMenuMode[client] = 0;
-	g_NominationMenuCategory[client] = NominationCategory_None;
 }
 
 public void OnClientDisconnect(int client)
