@@ -41,7 +41,7 @@
 
 #define MCE_V_MAJOR "1"
 #define MCE_V_MINOR "18"
-#define MCE_V_PATCH "4"
+#define MCE_V_PATCH "5"
 
 #define MCE_VERSION MCE_V_MAJOR..."."...MCE_V_MINOR..."."...MCE_V_PATCH
 
@@ -406,6 +406,10 @@ native bool MCE_CanShowMapTierInChat();
  * @return Positive group ID for a playable map in the current rotation, or 0 with an empty display.
  */
 native int MCE_GetMapMode(const char[] map, char[] display, int maxlen);
+
+// Completed sessions during the last 30 days, cached at map start.
+native int MCE_GetMapPopularity(const char[] map);
+native bool MCE_IsPublicMap(const char[] map);
 
 /**
  * Returns the lowest human-player minimum among the group's playable maps in the current rotation.

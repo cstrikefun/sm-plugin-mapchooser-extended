@@ -73,15 +73,18 @@ ArrayList BuildNominatedMapBallot(int lowPopulationGroup = 0)
 	ArrayList chosenModes = new ArrayList();
 	StringMap groups = new StringMap();
 	g_AdaptiveVoteNominations = new StringMap();
+	StringMap families = new StringMap();
 	int slots = g_Cvar_NominationSlots.IntValue;
 	int alternatives = lowPopulationGroup ? -1 : g_Cvar_AlternativeMaps.IntValue;
 	int ballotSize = g_Cvar_NominationBallotSize.IntValue;
 	if (alternatives < 0 && slots > ballotSize)
 		slots = ballotSize;
-	for (int i = 0; i < ranked.Length && i < slots; i++)
+	for (int i = 0; i < ranked.Length && ballot.Length < slots; i++)
 	{
 		RankedNomination entry;
 		ranked.GetArray(i, entry, sizeof(entry));
+		if (g_PublicGroup && !AddFamily(families, entry.map))
+			continue;
 		ballot.PushString(entry.map);
 		g_AdaptiveVoteNominations.SetValue(entry.map, 1);
 		chosenModes.Push(FindRotationMapMode(entry.map));
@@ -90,8 +93,11 @@ ArrayList BuildNominatedMapBallot(int lowPopulationGroup = 0)
 
 	if (alternatives < 0)
 		alternatives = ballotSize - ballot.Length;
-	if (alternatives > 0)
+	if (g_PublicGroup)
+		FillPublic(ballot, pool, groups, families, ballotSize - ballot.Length);
+	else if (alternatives > 0)
 		AddRandomAlternatives(ballot, pool, nominatedModes, chosenModes, groups, alternatives, lowPopulationGroup);
+	delete families;
 	delete groups;
 	delete chosenModes;
 	delete nominatedModes;

@@ -944,6 +944,20 @@ void CreateNextVote(ArrayList nominations, ArrayList tempMaps, StringMap nominat
 		CountMapInGroups(map, groupmap);
 	}
 
+	if (mode > 0 && mode == g_PublicGroup)
+	{
+		StringMap families = new StringMap();
+		for (int i = 0; i < nominations.Length; i++)
+		{
+			nominations.GetString(i, map, sizeof(map));
+			AddFamily(families, map);
+		}
+		FillPublic(g_NextMapList, tempMaps, groupmap, families, voteSize - nominations.Length);
+		delete families;
+		delete groupmap;
+		return;
+	}
+
 	// In a mode ballot, use the first free slot for a map outside recent play.
 	// Explicit/admin nominations keep their existing priority.
 	if (nominated != null && nominations.Length < voteSize)

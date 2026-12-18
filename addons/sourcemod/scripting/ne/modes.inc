@@ -1,5 +1,18 @@
 int g_NominationMenuMode[MAXPLAYERS + 1];
 
+enum NominationCategory
+{
+	NominationCategory_None,
+	NominationCategory_Public,
+	NominationCategory_Aim,
+	NominationCategory_AWP,
+	NominationCategory_MiniGames,
+	NominationCategory_Other,
+	NominationCategory_Count
+};
+
+NominationCategory g_NominationMenuCategory[MAXPLAYERS + 1];
+
 enum struct NominationModeRow
 {
 	int mode;
@@ -11,6 +24,85 @@ enum struct NominationModeRow
 bool UseNominationModes()
 {
 	return GetFeatureStatus(FeatureType_Native, "MCE_ModeVoteActive") == FeatureStatus_Available && MCE_ModeVoteActive();
+}
+
+bool UseNominationCategories()
+{
+	return UseNominationModes() &&
+		GetFeatureStatus(FeatureType_Native, "MCE_IsPublicMap") == FeatureStatus_Available &&
+		GetFeatureStatus(FeatureType_Native, "MCE_GetMapVoteDetails") == FeatureStatus_Available;
+}
+
+NominationCategory GetNominationCategory(const char[] map, const char[] modeName, const char[] typeName)
+{
+	if (MCE_IsPublicMap(map))
+		return NominationCategory_Public;
+	if (StrEqual(typeName[0] ? typeName : modeName, "Aim", false))
+		return NominationCategory_Aim;
+	if (StrEqual(typeName[0] ? typeName : modeName, "AWP", false))
+		return NominationCategory_AWP;
+	if (StrEqual(modeName, "MiniGames", false))
+		return NominationCategory_MiniGames;
+	return NominationCategory_Other;
+}
+
+void DisplayNominationCategories(int client)
+{
+	Menu menu = new Menu(Handler_NominationCategories);
+	menu.SetTitle("%T", "Nomination Mode Menu", client);
+
+	int available[NominationCategory_Count], totals[NominationCategory_Count];
+	int minimums[NominationCategory_Count];
+	int players = NominationHumanCount();
+	char map[PLATFORM_MAX_PATH], modeName[96], typeName[96];
+	for (int i = 0; i < g_MapList.Length; i++)
+	{
+		g_MapList.GetString(i, map, sizeof(map));
+		if (IsAdminOnlyMap(map))
+			continue;
+		int mode = MCE_GetMapMode(map, modeName, sizeof(modeName));
+		if (!mode)
+			continue;
+		int minimum = NominationMapMinimum(map, mode, typeName, sizeof(typeName));
+		NominationCategory category = GetNominationCategory(map, modeName, typeName);
+		if (!totals[category] || minimum < minimums[category])
+			minimums[category] = minimum;
+		totals[category]++;
+		if (players >= minimum)
+			available[category]++;
+	}
+
+	char names[][] = {"", "Public", "Aim", "AWP", "MiniGames"};
+	char info[12], name[96], label[160];
+	for (int category = 1; category < view_as<int>(NominationCategory_Count); category++)
+	{
+		if (category == view_as<int>(NominationCategory_Other))
+			FormatEx(name, sizeof(name), "%T", "NE Other Modes", client);
+		else
+			strcopy(name, sizeof(name), names[category]);
+
+		if (totals[category] && !available[category])
+			FormatEx(label, sizeof(label), "%T", "Mode Needs Players", client, name, players, minimums[category]);
+		else
+			FormatEx(label, sizeof(label), "%T", "Mode Map Count", client, name, available[category]);
+		IntToString(category, info, sizeof(info));
+		menu.AddItem(info, label, available[category] ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+	}
+
+	menu.Display(client, MENU_TIME_FOREVER);
+}
+
+public int Handler_NominationCategories(Menu menu, MenuAction action, int client, int item)
+{
+	if (action == MenuAction_End)
+		delete menu;
+	else if (action == MenuAction_Select && UseNominationCategories() && IsNominateAllowed(client))
+	{
+		char info[12];
+		menu.GetItem(item, info, sizeof(info));
+		AttemptNominate(client, "", 0, view_as<NominationCategory>(StringToInt(info)));
+	}
+	return 0;
 }
 
 int NominationHumanCount()

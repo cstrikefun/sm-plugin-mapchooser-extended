@@ -1,0 +1,8 @@
+"Phrases"
+{
+	"NE Other Modes"
+	{
+		"en"	"Other modes"
+		"ru"	"Остальные режимы"
+	}
+}

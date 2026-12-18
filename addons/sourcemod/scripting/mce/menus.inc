@@ -833,6 +833,12 @@ public int Handler_MapVoteMenu(Menu menu, MenuAction action, int param1, int par
 
 		case MenuAction_VoteCancel:
 		{
+			// A pending automatic vote must not replace an admin's sm_setnextmap.
+			if (g_MapVoteCompleted && !g_VoteForced)
+			{
+				ResetUnfinishedVote();
+				return 0;
+			}
 			if (param1 == VoteCancel_NoVotes)
 			{
 				CPrintToChatAll("{green}[MCE]{default} %t", "MCE No Votes Cast");
@@ -842,6 +848,12 @@ public int Handler_MapVoteMenu(Menu menu, MenuAction action, int param1, int par
 			if (param1 == VoteCancel_NoVotes && g_bNoVoteMode)
 			{
 				static char map[PLATFORM_MAX_PATH];
+
+				if ((g_MapBallotMode > 0 || g_AdaptiveVoteNominations != null) && PickPublicDefault(map, sizeof(map)))
+				{
+					FinishMapVote(map, 0, 0);
+					return 0;
+				}
 
 				// Only real maps: skip the blocked slots lines, "Extend" and "Don't Change"
 				ArrayList maps = new ArrayList(ByteCountToCells(PLATFORM_MAX_PATH));

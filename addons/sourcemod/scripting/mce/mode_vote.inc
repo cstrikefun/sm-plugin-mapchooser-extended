@@ -58,6 +58,7 @@ void LoadMultimodModes()
 	delete g_ModeRotation;
 	delete g_ModeClassifications;
 	delete g_ModeReviewMaps;
+	g_PublicGroup = 0;
 	g_LowPopulationVoteGroup = 0;
 	g_ModeVoteMinPlayers = 0;
 
@@ -392,7 +393,6 @@ void StartModeVote(MapChange when, bool force)
 		delete menu;
 		return;
 	}
-	delete modes;
 
 	menu.SetTitle("Vote Next Mode");
 	menu.VoteResultCallback = Handler_ModeVoteFinished;
@@ -401,7 +401,10 @@ void StartModeVote(MapChange when, bool force)
 	if (menu.ItemCount + (g_bNoVoteOption ? 1 : 0) <= GetMaxPageItems(menu.Style))
 		menu.Pagination = MENU_NO_PAGINATION;
 
-	if (g_bShufflePerClient)
+	if (g_PublicGroup && modes.Get(0) == g_PublicGroup)
+		shuffleStart++;
+	delete modes;
+	if (g_bShufflePerClient && shuffleStart + 1 < menu.ItemCount - shuffleStop)
 		MenuShufflePerClient(menu, shuffleStart, menu.ItemCount - shuffleStop);
 
 	if (!menu.DisplayVoteToAll(g_iVoteDuration))
@@ -503,11 +506,24 @@ public int Handler_ModeVoteMenu(Menu menu, MenuAction action, int param1, int pa
 
 		case MenuAction_VoteCancel:
 		{
+			// A pending automatic vote must not replace an admin's sm_setnextmap.
+			if (g_MapVoteCompleted && !g_VoteForced)
+			{
+				ResetUnfinishedVote();
+				return 0;
+			}
 			if (param1 == VoteCancel_NoVotes)
 			{
 				CPrintToChatAll("{green}[MCE]{default} %t", "MCE No Votes Cast");
 				if (g_bNoVoteMode)
 				{
+					char fallback[PLATFORM_MAX_PATH];
+					if (PickPublicDefault(fallback, sizeof(fallback)))
+					{
+						NotifyNominationsRemoved();
+						FinishMapVote(fallback, 0, 0);
+						return 0;
+					}
 					int selected, count;
 					char item[32];
 					for (int i = 0; i < menu.ItemCount; i++)

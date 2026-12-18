@@ -54,6 +54,8 @@ stock void API_NativesInit()
 	CreateNative("SimulateMapEnd", Native_SimulateMapEnd);
 	CreateNative("MCE_GetMapDescription", Native_GetMapDescription);
 	CreateNative("MCE_GetMapDisplayName", Native_GetMapDisplayName);
+	CreateNative("MCE_GetMapPopularity", Native_MapPopularity);
+	CreateNative("MCE_IsPublicMap", Native_IsPublicMap);
 	CreateNative("MCE_GetMapMode", Native_GetMapMode);
 	CreateNative("MCE_GetModeMinPlayers", Native_GetModeMinPlayers);
 	CreateNative("MCE_GetMapVoteDetails", Native_GetMapVoteDetails);
@@ -834,4 +836,18 @@ public int Native_GetTiersCount(Handle plugin, int numParams)
 public int Native_CanShowMapTierInChat(Handle plugin, int numParams)
 {
 	return InternalShowMapTierInChat();
+}
+
+public int Native_MapPopularity(Handle plugin, int params)
+{
+	char map[PLATFORM_MAX_PATH];
+	GetNativeString(1, map, sizeof(map));
+	return MapPopularity(map);
+}
+
+public int Native_IsPublicMap(Handle plugin, int params)
+{
+	char map[PLATFORM_MAX_PATH];
+	GetNativeString(1, map, sizeof(map));
+	return g_PublicGroup > 0 && FindRotationMapMode(map) == g_PublicGroup;
 }

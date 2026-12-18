@@ -20,6 +20,8 @@ void LoadLowPopulationSettings(KeyValues config, StringMap groupIndexes)
 	}
 
 	g_LowPopulationVoteGroup = index + 1;
+	if (StrEqual(name, "public"))
+		g_PublicGroup = index + 1;
 	g_ModeVoteMinPlayers = minPlayers;
 }
 
@@ -119,5 +121,8 @@ ArrayList SelectModeBallot(ArrayList eligible, int limit)
 	}
 	delete candidates;
 	selected.Sort(Sort_Ascending, Sort_Integer);
+	int first = selected.FindValue(g_PublicGroup);
+	if (first > 0)
+		selected.SwapAt(0, first);
 	return selected;
 }
